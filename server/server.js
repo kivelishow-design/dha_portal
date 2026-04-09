@@ -5,19 +5,65 @@ const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
-const fs = require('fs');
-const path = require('path');
+const rateLimit = require('express-rate-limit');
+const helmet = require('helmet');
+const db = require('./db');
 require('dotenv').config();
 
 const app = express();
-app.use(cors({
-  origin: '*',
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-}));
-app.use(express.json({ limit: '50mb' }));
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dha-secret-key-2026';
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      scriptSrc: ["'self'"],
+      imgSrc: ["'self'", "data:"],
+    },
+  },
+  crossOriginEmbedderPolicy: false,
+}));
+
+const corsOptions = {
+  origin: function (origin, callback) {
+    const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3000').split(',');
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: true
+};
+app.use(cors(corsOptions));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { message: 'Too many attempts. Please try again after 15 minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const generalLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 100,
+  message: { message: 'Too many requests. Please slow down.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.use('/api/', generalLimiter);
+
+if (!process.env.JWT_SECRET) {
+  console.error('FATAL: JWT_SECRET environment variable is required');
+  process.exit(1);
+}
+const JWT_SECRET = process.env.JWT_SECRET;
 const PORT = process.env.PORT || 5000;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 
@@ -31,49 +77,15 @@ const mailTransporter = EMAIL_USER && EMAIL_PASS
     })
   : null;
 
-const DATA_DIR = path.join(__dirname, 'data');
-const USERS_FILE = path.join(DATA_DIR, 'users.json');
-const APPLICATIONS_FILE = path.join(DATA_DIR, 'applications.json');
-
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-}
-
-if (!fs.existsSync(USERS_FILE)) {
-  fs.writeFileSync(USERS_FILE, JSON.stringify([]));
-}
-
-if (!fs.existsSync(APPLICATIONS_FILE)) {
-  fs.writeFileSync(APPLICATIONS_FILE, JSON.stringify([]));
-}
-
-function readUsers() {
-  try {
-    return JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
-  } catch (e) {
-    return [];
-  }
-}
-
-function writeUsers(users) {
-  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2));
-}
-
-function readApplications() {
-  try {
-    return JSON.parse(fs.readFileSync(APPLICATIONS_FILE, 'utf8'));
-  } catch (e) {
-    return [];
-  }
-}
-
-function writeApplications(applications) {
-  fs.writeFileSync(APPLICATIONS_FILE, JSON.stringify(applications, null, 2));
+function sanitizeString(str) {
+  if (typeof str !== 'string') return '';
+  return str.replace(/[<>\"'&]/g, '').trim();
 }
 
 function validateEmail(email) {
-  const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return re.test(email);
+  if (!email || typeof email !== 'string') return false;
+  const re = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  return re.test(email.trim());
 }
 
 function validatePassword(password) {
@@ -94,12 +106,16 @@ async function sendEmail({ to, subject, html }) {
     return;
   }
 
-  await mailTransporter.sendMail({
-    from: EMAIL_USER,
-    to,
-    subject,
-    html
-  });
+  try {
+    await mailTransporter.sendMail({
+      from: EMAIL_USER,
+      to,
+      subject,
+      html
+    });
+  } catch (e) {
+    console.error('Failed to send email:', e);
+  }
 }
 
 function authenticateToken(req, res, next) {
@@ -115,11 +131,17 @@ function authenticateToken(req, res, next) {
   });
 }
 
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', storage: 'local', timestamp: new Date().toISOString() });
+app.get('/api/health', async (req, res) => {
+  try {
+    await db.query('SELECT 1');
+    res.json({ status: 'ok', storage: 'postgresql', timestamp: new Date().toISOString() });
+  } catch (e) {
+    res.status(500).json({ status: 'error', storage: 'postgresql', error: e.message });
+  }
 });
 
-app.post('/api/auth/register', async (req, res) => {
+app.post('/api/auth/register', authLimiter, async (req, res) => {
+  const client = await db.getClient();
   try {
     const { email, password, firstName, surname, idNo, phone, county, gender } = req.body;
 
@@ -132,69 +154,70 @@ app.post('/api/auth/register', async (req, res) => {
       return res.status(400).json({ message: passwordError });
     }
 
-    if (!firstName || !surname) {
+    const sanitizedFirstName = sanitizeString(firstName);
+    const sanitizedSurname = sanitizeString(surname);
+
+    if (!sanitizedFirstName || !sanitizedSurname) {
       return res.status(400).json({ message: 'First name and surname are required' });
     }
 
-    const users = readUsers();
-    const existingUser = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+    await client.query('BEGIN');
+
+    const existingUser = await client.query(
+      'SELECT id FROM users WHERE LOWER(email) = LOWER($1)',
+      [email]
+    );
     
-    if (existingUser) {
+    if (existingUser.rows.length > 0) {
+      await client.query('ROLLBACK');
       return res.status(400).json({ message: 'Email already registered. Please sign in or use forgot password.' });
     }
 
     const hashedPassword = bcrypt.hashSync(password, 10);
     const userId = uuidv4();
-    const createdAt = new Date().toISOString();
+    const now = new Date().toISOString();
 
-    const newUser = {
-      id: userId,
-      email: email.toLowerCase(),
-      password: hashedPassword,
-      firstName,
-      surname,
-      idNo: idNo || '',
-      phone: phone || '',
-      county: county || '',
-      gender: gender || '',
-      createdAt
-    };
+    const result = await client.query(
+      `INSERT INTO users (id, email, password, firstname, surname, idno, phone, county, gender, createdat) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) 
+       RETURNING id, email, firstname, surname`,
+      [userId, email.toLowerCase().trim(), hashedPassword, sanitizedFirstName, sanitizedSurname, sanitizeString(idNo) || '', sanitizeString(phone) || '', sanitizeString(county) || '', sanitizeString(gender) || '', now]
+    );
 
-    users.push(newUser);
-    writeUsers(users);
+    await client.query('COMMIT');
 
-    const token = generateToken({ id: userId, email: email.toLowerCase() });
+    const newUser = result.rows[0];
+    const token = generateToken({ id: userId, email: newUser.email });
 
-    try {
-      await sendEmail({
-        to: newUser.email,
-        subject: 'DHA Career Portal - Registration Received',
-        html: `
-          <div style="font-family: Arial, sans-serif; line-height: 1.5;">
-            <h2>Registration Received</h2>
-            <p>Dear ${firstName} ${surname},</p>
-            <p>Your registration has been received successfully.</p>
-            <p>You can now sign in and submit your application(s) on the DHA Career Portal.</p>
-            <p style="color:#64748b;font-size:12px;">If you did not create this account, you can ignore this email.</p>
-          </div>
-        `
-      });
-    } catch (e) {
-      console.error('Failed to send registration email:', e);
-    }
+    await sendEmail({
+      to: newUser.email,
+      subject: 'DHA Career Portal - Registration Received',
+      html: `
+        <div style="font-family: Arial, sans-serif; line-height: 1.5;">
+          <h2>Registration Received</h2>
+          <p>Dear ${sanitizedFirstName} ${sanitizedSurname},</p>
+          <p>Your registration has been received successfully.</p>
+          <p>You can now sign in and submit your application(s) on the DHA Career Portal.</p>
+          <p style="color:#64748b;font-size:12px;">If you did not create this account, you can ignore this email.</p>
+        </div>
+      `
+    });
 
     res.status(201).json({
       message: 'Registration successful',
       token,
-      user: { id: userId, email: email.toLowerCase(), firstName, surname }
+      user: { id: userId, email: newUser.email, firstName: newUser.firstname, surname: newUser.surname }
     });
   } catch (error) {
+    await client.query('ROLLBACK');
     console.error('Registration error:', error);
     res.status(500).json({ message: 'Registration failed. Please try again.' });
+  } finally {
+    client.release();
   }
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
@@ -202,13 +225,16 @@ app.post('/api/auth/login', (req, res) => {
       return res.status(400).json({ message: 'Email and password are required' });
     }
 
-    const users = readUsers();
-    const user = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+    const result = await db.query(
+      'SELECT id, email, password, firstname, surname FROM users WHERE LOWER(email) = LOWER($1)',
+      [email]
+    );
 
-    if (!user) {
+    if (result.rows.length === 0) {
       return res.status(401).json({ message: 'Invalid email or password' });
     }
 
+    const user = result.rows[0];
     const passwordMatch = bcrypt.compareSync(password, user.password);
     if (!passwordMatch) {
       return res.status(401).json({ message: 'Invalid email or password' });
@@ -218,7 +244,7 @@ app.post('/api/auth/login', (req, res) => {
     res.json({
       message: 'Login successful',
       token,
-      user: { id: user.id, email: user.email, firstName: user.firstName, surname: user.surname }
+      user: { id: user.id, email: user.email, firstName: user.firstname, surname: user.surname }
     });
   } catch (error) {
     console.error('Login error:', error);
@@ -226,40 +252,39 @@ app.post('/api/auth/login', (req, res) => {
   }
 });
 
-app.post('/api/auth/forgot-password', async (req, res) => {
+app.post('/api/auth/forgot-password', authLimiter, async (req, res) => {
   const { email } = req.body;
 
   if (!email || !validateEmail(email)) {
     return res.status(400).json({ message: 'Please provide a valid email address' });
   }
 
-  const users = readUsers();
-  const user = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+  try {
+    const result = await db.query(
+      'SELECT id, email, firstname FROM users WHERE LOWER(email) = LOWER($1)',
+      [email]
+    );
 
-  if (user) {
-    const rawToken = crypto.randomBytes(32).toString('hex');
-    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-    const expiresAt = Date.now() + 60 * 60 * 1000;
+    if (result.rows.length > 0) {
+      const user = result.rows[0];
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+      const expiresAt = Date.now() + 60 * 60 * 1000;
 
-    const updatedUsers = users.map(u => {
-      if (u.id !== user.id) return u;
-      return {
-        ...u,
-        resetPasswordTokenHash: tokenHash,
-        resetPasswordExpiresAt: expiresAt
-      };
-    });
-    writeUsers(updatedUsers);
+      await db.query(
+        'UPDATE users SET reset_password_token_hash = $1, reset_password_expires_at = $2 WHERE id = $3',
+        [tokenHash, expiresAt, user.id]
+      );
 
-    const resetLink = `${FRONTEND_URL.replace(/\/$/, '')}/reset-password?token=${rawToken}`;
+      const resetLink = `${FRONTEND_URL.replace(/\/$/, '')}/reset-password?token=${rawToken}`;
 
-    try {
       await sendEmail({
         to: user.email,
         subject: 'DHA Career Portal - Password Reset',
         html: `
           <div style="font-family: Arial, sans-serif; line-height: 1.5;">
             <h2>Password Reset Request</h2>
+            <p>Dear ${user.firstname || ''},</p>
             <p>We received a request to reset your password.</p>
             <p><a href="${resetLink}">Click here to reset your password</a></p>
             <p>This link expires in 1 hour.</p>
@@ -267,17 +292,18 @@ app.post('/api/auth/forgot-password', async (req, res) => {
           </div>
         `
       });
-    } catch (e) {
-      console.error('Failed to send reset email:', e);
     }
-  }
 
-  res.status(200).json({
-    message: 'If an account exists with this email, you will receive a password reset link.'
-  });
+    res.status(200).json({
+      message: 'If an account exists with this email, you will receive a password reset link.'
+    });
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    res.status(500).json({ message: 'An error occurred. Please try again.' });
+  }
 });
 
-app.post('/api/auth/reset-password', (req, res) => {
+app.post('/api/auth/reset-password', async (req, res) => {
   const { token, newPassword } = req.body;
 
   if (!token || !newPassword) {
@@ -289,49 +315,90 @@ app.post('/api/auth/reset-password', (req, res) => {
     return res.status(400).json({ message: passwordError });
   }
 
-  const users = readUsers();
+  try {
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    
+    const result = await db.query(
+      'SELECT id, reset_password_expires_at FROM users WHERE reset_password_token_hash = $1',
+      [tokenHash]
+    );
 
-  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  const userIndex = users.findIndex(u => u.resetPasswordTokenHash === tokenHash);
-  if (userIndex === -1) return res.status(400).json({ message: 'Invalid or expired reset token' });
-  if (!users[userIndex].resetPasswordExpiresAt || Date.now() > users[userIndex].resetPasswordExpiresAt) {
-    return res.status(400).json({ message: 'Invalid or expired reset token' });
+    if (result.rows.length === 0) {
+      return res.status(400).json({ message: 'Invalid or expired reset token' });
+    }
+
+    const user = result.rows[0];
+    if (!user.reset_password_expires_at || Date.now() > user.reset_password_expires_at) {
+      return res.status(400).json({ message: 'Invalid or expired reset token' });
+    }
+
+    const hashedPassword = bcrypt.hashSync(newPassword, 10);
+    await db.query(
+      'UPDATE users SET password = $1, reset_password_token_hash = NULL, reset_password_expires_at = NULL, updatedat = $2 WHERE id = $3',
+      [hashedPassword, new Date().toISOString(), user.id]
+    );
+
+    res.status(200).json({ message: 'Password reset successful. You can now sign in with your new password.' });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    res.status(500).json({ message: 'An error occurred. Please try again.' });
   }
-
-  const hashedPassword = bcrypt.hashSync(newPassword, 10);
-  users[userIndex].password = hashedPassword;
-  users[userIndex].resetPasswordTokenHash = null;
-  users[userIndex].resetPasswordExpiresAt = null;
-  writeUsers(users);
-
-  res.status(200).json({ message: 'Password reset successful. You can now sign in with your new password.' });
 });
 
-app.get('/api/user', authenticateToken, (req, res) => {
-  const users = readUsers();
-  const user = users.find(u => u.id === req.user.id);
+app.get('/api/user', authenticateToken, async (req, res) => {
+  try {
+    const result = await db.query(
+      'SELECT id, email, firstname, surname, phone, county FROM users WHERE id = $1',
+      [req.user.id]
+    );
 
-  if (!user) {
-    return res.status(404).json({ message: 'User not found' });
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const user = result.rows[0];
+    res.json({
+      id: user.id,
+      email: user.email,
+      firstName: user.firstname,
+      surname: user.surname,
+      phone: user.phone,
+      county: user.county
+    });
+  } catch (error) {
+    console.error('Get user error:', error);
+    res.status(500).json({ message: 'An error occurred' });
   }
-
-  res.json({
-    id: user.id,
-    email: user.email,
-    firstName: user.firstName,
-    surname: user.surname,
-    phone: user.phone,
-    county: user.county
-  });
 });
 
-app.get('/api/applications', authenticateToken, (req, res) => {
-  const applications = readApplications();
-  const userApps = applications.filter(a => a.userId === req.user.id);
-  res.json(userApps);
+app.get('/api/applications', authenticateToken, async (req, res) => {
+  try {
+    const result = await db.query(
+      'SELECT id, jobid, jobtitle, jobref, formdata, referencenumber, status, submittedat, updatedat FROM applications WHERE userid = $1 ORDER BY submittedat DESC',
+      [req.user.id]
+    );
+
+    const applications = result.rows.map(row => ({
+      id: row.id,
+      jobId: row.jobid,
+      jobTitle: row.jobtitle,
+      jobRef: row.jobref,
+      formData: row.formdata ? JSON.parse(row.formdata) : {},
+      referenceNumber: row.referencenumber,
+      status: row.status,
+      submittedAt: row.submittedat,
+      updatedAt: row.updatedat
+    }));
+
+    res.json(applications);
+  } catch (error) {
+    console.error('Get applications error:', error);
+    res.status(500).json({ message: 'An error occurred' });
+  }
 });
 
 app.post('/api/applications', authenticateToken, async (req, res) => {
+  const client = await db.getClient();
   try {
     const { jobId, jobTitle, jobRef, formData } = req.body;
 
@@ -339,55 +406,50 @@ app.post('/api/applications', authenticateToken, async (req, res) => {
       return res.status(400).json({ message: 'Missing required fields' });
     }
 
-    const applications = readApplications();
-    const existingApp = applications.find(a => a.userId === req.user.id && a.jobId === jobId);
+    await client.query('BEGIN');
 
-    if (existingApp) {
+    const existingApp = await client.query(
+      'SELECT id FROM applications WHERE userid = $1 AND jobid = $2',
+      [req.user.id, jobId]
+    );
+
+    if (existingApp.rows.length > 0) {
+      await client.query('ROLLBACK');
       return res.status(400).json({ message: 'You have already applied for this position' });
     }
 
     const applicationId = uuidv4();
     const submittedAt = new Date().toISOString();
     const referenceNumber = `DHA/${jobRef.split('/')[1]}/${applicationId.slice(-6).toUpperCase()}`;
+    const formDataJson = JSON.stringify(formData);
 
-    const newApplication = {
-      id: applicationId,
-      userId: req.user.id,
-      jobId,
-      jobTitle,
-      jobRef,
-      formData,
-      referenceNumber,
-      status: 'submitted',
-      submittedAt,
-      updatedAt: null
-    };
+    await client.query(
+      `INSERT INTO applications (id, userid, jobid, jobtitle, jobref, formdata, referencenumber, status, submittedat) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [applicationId, req.user.id, jobId, jobTitle, jobRef, formDataJson, referenceNumber, 'submitted', submittedAt]
+    );
 
-    applications.push(newApplication);
-    writeApplications(applications);
+    await client.query('COMMIT');
 
-    try {
-      const users = readUsers();
-      const user = users.find(u => u.id === req.user.id);
-      if (user?.email) {
-        await sendEmail({
-          to: user.email,
-          subject: 'DHA Career Portal - Application Submission Received',
-          html: `
-            <div style="font-family: Arial, sans-serif; line-height: 1.5;">
-              <h2>Application Submission Received</h2>
-              <p>Dear ${user.firstName || ''} ${user.surname || ''},</p>
-              <p>We have received your application submission.</p>
-              <p><strong>Job Title:</strong> ${jobTitle}</p>
-              <p><strong>Job Reference:</strong> ${jobRef}</p>
-              <p><strong>Your Reference Number:</strong> ${referenceNumber}</p>
-              <p style="color:#64748b;font-size:12px;">Please keep the reference number for future correspondence.</p>
-            </div>
-          `
-        });
-      }
-    } catch (e) {
-      console.error('Failed to send application confirmation email:', e);
+    const userResult = await db.query('SELECT email, firstname, surname FROM users WHERE id = $1', [req.user.id]);
+    const user = userResult.rows[0];
+
+    if (user?.email) {
+      await sendEmail({
+        to: user.email,
+        subject: 'DHA Career Portal - Application Submission Received',
+        html: `
+          <div style="font-family: Arial, sans-serif; line-height: 1.5;">
+            <h2>Application Submission Received</h2>
+            <p>Dear ${user.firstname || ''} ${user.surname || ''},</p>
+            <p>We have received your application submission.</p>
+            <p><strong>Job Title:</strong> ${jobTitle}</p>
+            <p><strong>Job Reference:</strong> ${jobRef}</p>
+            <p><strong>Your Reference Number:</strong> ${referenceNumber}</p>
+            <p style="color:#64748b;font-size:12px;">Please keep the reference number for future correspondence.</p>
+          </div>
+        `
+      });
     }
 
     res.status(201).json({
@@ -397,28 +459,32 @@ app.post('/api/applications', authenticateToken, async (req, res) => {
       submittedAt
     });
   } catch (error) {
+    await client.query('ROLLBACK');
     console.error('Application error:', error);
     res.status(500).json({ message: 'Application submission failed. Please try again.' });
+  } finally {
+    client.release();
   }
 });
 
-app.put('/api/applications/:id', authenticateToken, (req, res) => {
+app.put('/api/applications/:id', authenticateToken, async (req, res) => {
   try {
-    const applications = readApplications();
-    const appIndex = applications.findIndex(a => a.id === req.params.id && a.userId === req.user.id);
+    const result = await db.query(
+      'SELECT id FROM applications WHERE id = $1 AND userid = $2',
+      [req.params.id, req.user.id]
+    );
 
-    if (appIndex === -1) {
+    if (result.rows.length === 0) {
       return res.status(404).json({ message: 'Application not found' });
     }
 
     const updatedAt = new Date().toISOString();
-    applications[appIndex] = {
-      ...applications[appIndex],
-      formData: { ...applications[appIndex].formData, ...req.body.formData },
-      updatedAt
-    };
+    const formDataJson = JSON.stringify(req.body.formData);
 
-    writeApplications(applications);
+    await db.query(
+      'UPDATE applications SET formdata = $1, updatedat = $2 WHERE id = $3',
+      [formDataJson, updatedAt, req.params.id]
+    );
 
     res.json({ message: 'Application updated successfully' });
   } catch (error) {
@@ -427,12 +493,16 @@ app.put('/api/applications/:id', authenticateToken, (req, res) => {
   }
 });
 
-app.get('/api/admin/applications/csv', authenticateToken, (req, res) => {
+app.get('/api/admin/applications/csv', authenticateToken, async (req, res) => {
   try {
-    const applications = readApplications();
-    const users = readUsers();
+    const appsResult = await db.query(
+      `SELECT a.*, u.email, u.firstname, u.surname, u.idno, u.phone, u.county, u.gender 
+       FROM applications a 
+       JOIN users u ON a.userid = u.id 
+       ORDER BY a.submittedat DESC`
+    );
 
-    if (applications.length === 0) {
+    if (appsResult.rows.length === 0) {
       return res.status(404).json({ message: 'No applications found' });
     }
 
@@ -452,38 +522,41 @@ app.get('/api/admin/applications/csv', authenticateToken, (req, res) => {
 
     const csvRows = [headers.join(',')];
 
-    applications.forEach(app => {
-      const user = users.find(u => u.id === app.userId);
-      const fd = app.formData || {};
-      const education = fd.educationBackground?.[0] || {};
-      const experience = fd.workExperience?.[0] || {};
+    appsResult.rows.forEach(app => {
+      let formData = {};
+      try {
+        formData = typeof app.formdata === 'string' ? JSON.parse(app.formdata) : app.formdata;
+      } catch (e) {}
+      
+      const education = formData.educationBackground?.[0] || {};
+      const experience = formData.workExperience?.[0] || {};
 
       const values = [
         escapeCSV(app.id),
-        escapeCSV(app.referenceNumber),
-        escapeCSV(app.jobTitle),
-        escapeCSV(app.jobRef),
+        escapeCSV(app.referencenumber),
+        escapeCSV(app.jobtitle),
+        escapeCSV(app.jobref),
         escapeCSV(app.status),
-        escapeCSV(app.submittedAt),
-        escapeCSV(user?.email || ''),
-        escapeCSV(user?.firstName || ''),
-        escapeCSV(user?.surname || ''),
-        escapeCSV(user?.idNo || ''),
-        escapeCSV(user?.phone || ''),
-        escapeCSV(user?.county || ''),
-        escapeCSV(user?.gender || ''),
-        escapeCSV(fd.age),
-        escapeCSV(fd.ethnicGroup),
-        escapeCSV(fd.homeCounty),
-        escapeCSV(fd.disabilityStatus),
+        escapeCSV(app.submittedat),
+        escapeCSV(app.email),
+        escapeCSV(app.firstname),
+        escapeCSV(app.surname),
+        escapeCSV(app.idno),
+        escapeCSV(app.phone),
+        escapeCSV(app.county),
+        escapeCSV(app.gender),
+        escapeCSV(formData.age),
+        escapeCSV(formData.ethnicGroup),
+        escapeCSV(formData.homeCounty),
+        escapeCSV(formData.disabilityStatus),
         escapeCSV(education.level),
         escapeCSV(education.fieldOfStudy),
         escapeCSV(education.institution),
         escapeCSV(education.year),
         escapeCSV(experience.field),
         escapeCSV(experience.years),
-        escapeCSV(fd.professionalCerts),
-        escapeCSV(fd.statementOfSuitability)
+        escapeCSV(formData.professionalCerts),
+        escapeCSV(formData.statementOfSuitability)
       ];
 
       csvRows.push(values.join(','));
@@ -498,13 +571,19 @@ app.get('/api/admin/applications/csv', authenticateToken, (req, res) => {
   }
 });
 
+process.on('SIGTERM', async () => {
+  console.log('SIGTERM received, closing database pool...');
+  await db.pool.end();
+  process.exit(0);
+});
+
 app.listen(PORT, () => {
   console.log(`\n========================================`);
   console.log(`  DHA Portal Server`);
   console.log(`========================================`);
   console.log(`  Status: RUNNING`);
   console.log(`  Port: ${PORT}`);
-  console.log(`  Storage: Local JSON files`);
-  console.log(`  Data directory: ${DATA_DIR}`);
+  console.log(`  Storage: PostgreSQL`);
+  console.log(`  Database: dha_portal`);
   console.log(`========================================\n`);
 });

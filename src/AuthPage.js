@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
+import { FaUser, FaEnvelope, FaLock, FaPhone, FaMapMarkerAlt, FaGenderless, FaIdCard, FaEye, FaEyeSlash } from 'react-icons/fa';
+import { MdVisibility, MdVisibilityOff } from 'react-icons/md';
 import dhaLogo from './dha-logo.png';
 
 const C = {
@@ -318,7 +320,7 @@ export default function AuthPage({ mode }) {
   const inputStyle = {
     width: '100%',
     padding: '12px 16px',
-    border: `1.5px solid ${emailValid === false ? C.danger : C.grayLight}`,
+    border: `1.5px solid ${C.grayLight}`,
     borderRadius: 8,
     fontSize: 14,
     fontFamily: "'Outfit', sans-serif",
@@ -326,6 +328,27 @@ export default function AuthPage({ mode }) {
     outline: 'none',
     transition: 'border-color 0.2s',
   };
+
+  const iconInputStyle = {
+    position: 'relative',
+  };
+
+  const iconStyle = (hasError = false) => ({
+    position: 'absolute',
+    left: 14,
+    top: hasError ? '35%' : '50%',
+    transform: 'translateY(-50%)',
+    color: hasError ? C.danger : C.gray,
+    fontSize: 14,
+    pointerEvents: 'none',
+  });
+
+  const inputWithIconStyle = (hasIcon = true, hasError = false) => ({
+    ...inputStyle,
+    paddingLeft: hasIcon ? 40 : 16,
+    borderColor: hasError ? C.danger : C.grayLight,
+    marginBottom: hasError ? 4 : 14,
+  });
 
   return (
     <>
@@ -428,59 +451,49 @@ export default function AuthPage({ mode }) {
           <form onSubmit={handleSubmit}>
             {view === 'register' && (
               <>
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: C.gray, display: 'block', marginBottom: 6 }}>
-                    First Name <span style={{ color: C.danger }}>*</span>
-                  </label>
+                <div style={iconInputStyle}>
+                  <FaUser style={iconStyle()} />
                   <input
-                    style={inputStyle}
-                    placeholder="Enter your first name"
+                    style={inputWithIconStyle()}
+                    placeholder="First Name *"
                     value={form.firstName}
                     onChange={e => setForm({ ...form, firstName: e.target.value })}
                     required
                   />
                 </div>
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: C.gray, display: 'block', marginBottom: 6 }}>
-                    Surname <span style={{ color: C.danger }}>*</span>
-                  </label>
+                <div style={iconInputStyle}>
+                  <FaUser style={iconStyle()} />
                   <input
-                    style={inputStyle}
-                    placeholder="Enter your surname"
+                    style={inputWithIconStyle()}
+                    placeholder="Surname *"
                     value={form.surname}
                     onChange={e => setForm({ ...form, surname: e.target.value })}
                     required
                   />
                 </div>
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: C.gray, display: 'block', marginBottom: 6 }}>
-                    National ID / Passport No.
-                  </label>
+                <div style={iconInputStyle}>
+                  <FaIdCard style={iconStyle()} />
                   <input
-                    style={inputStyle}
-                    placeholder="Enter your ID number"
+                    style={inputWithIconStyle()}
+                    placeholder="National ID / Passport No."
                     value={form.idNo}
                     onChange={e => setForm({ ...form, idNo: e.target.value })}
                   />
                 </div>
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: C.gray, display: 'block', marginBottom: 6 }}>
-                    Phone Number
-                  </label>
+                <div style={iconInputStyle}>
+                  <FaPhone style={iconStyle()} />
                   <input
-                    style={inputStyle}
+                    style={inputWithIconStyle()}
                     type="tel"
-                    placeholder="+254 7XX XXX XXX"
+                    placeholder="Phone Number (+254 7XX XXX XXX)"
                     value={form.phone}
                     onChange={e => setForm({ ...form, phone: e.target.value })}
                   />
                 </div>
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: C.gray, display: 'block', marginBottom: 6 }}>
-                    County
-                  </label>
+                <div style={iconInputStyle}>
+                  <FaMapMarkerAlt style={iconStyle()} />
                   <select
-                    style={inputStyle}
+                    style={inputWithIconStyle()}
                     value={form.county}
                     onChange={e => setForm({ ...form, county: e.target.value })}
                   >
@@ -488,12 +501,10 @@ export default function AuthPage({ mode }) {
                     {COUNTIES.map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
-                <div style={{ marginBottom: 14 }}>
-                  <label style={{ fontSize: 12, fontWeight: 600, color: C.gray, display: 'block', marginBottom: 6 }}>
-                    Gender
-                  </label>
+                <div style={iconInputStyle}>
+                  <FaGenderless style={iconStyle()} />
                   <select
-                    style={inputStyle}
+                    style={inputWithIconStyle()}
                     value={form.gender}
                     onChange={e => setForm({ ...form, gender: e.target.value })}
                   >
@@ -506,38 +517,33 @@ export default function AuthPage({ mode }) {
               </>
             )}
 
-            <div style={{ marginBottom: 14 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: C.gray, display: 'block', marginBottom: 6 }}>
-                Email Address <span style={{ color: C.danger }}>*</span>
-              </label>
-              <input
-                style={{
-                  ...inputStyle,
-                  borderColor: emailValid === false ? C.danger : C.grayLight
-                }}
-                type="email"
-                placeholder="you@example.com"
-                value={form.email}
-                onChange={handleEmailChange}
-                onFocus={() => setEmailFocused(true)}
-                onBlur={handleEmailBlur}
-                required
-              />
+            <div style={{ marginBottom: emailValid === false ? 4 : 14 }}>
+              <div style={iconInputStyle}>
+                <FaEnvelope style={iconStyle(emailValid === false)} />
+                <input
+                  style={inputWithIconStyle(true, emailValid === false)}
+                  type="email"
+                  placeholder="Email Address *"
+                  value={form.email}
+                  onChange={handleEmailChange}
+                  onFocus={() => setEmailFocused(true)}
+                  onBlur={handleEmailBlur}
+                  required
+                />
+              </div>
               {emailValid === false && (
-                <div style={{ color: C.danger, fontSize: 11, marginTop: -10, marginBottom: 10 }}>
+                <div style={{ color: C.danger, fontSize: 11, marginBottom: 10, marginLeft: 40 }}>
                   Please enter a valid email address
                 </div>
               )}
             </div>
 
-            <div style={{ marginBottom: 14 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: C.gray, display: 'block', marginBottom: 6 }}>
-                Password <span style={{ color: C.danger }}>*</span>
-              </label>
+            <div style={iconInputStyle}>
+              <FaLock style={iconStyle()} />
               <input
-                style={inputStyle}
+                style={inputWithIconStyle()}
                 type="password"
-                placeholder="Enter your password"
+                placeholder="Password *"
                 value={form.password}
                 onChange={e => setForm({ ...form, password: e.target.value })}
                 required

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
+import { FaFileAlt, FaDownload, FaUser, FaSignOutAlt, FaBriefcase, FaCalendar, FaCheckCircle, FaClock } from 'react-icons/fa';
 import dhaLogo from './dha-logo.png';
 
 const C = {
@@ -280,6 +281,7 @@ function ApplicationCard({ app, onEdit, onSave, isEditing, onCancel }) {
                       <div style={{ fontSize: 12, fontWeight: 600, color: C.navy }}>{edu.level || '-'}</div>
                       <div style={{ fontSize: 11, color: C.gray }}>{edu.fieldOfStudy || ''} {edu.institution ? `- ${edu.institution}` : ''}</div>
                       <div style={{ fontSize: 11, color: C.gray }}>{edu.year || ''}</div>
+                      {edu.certificateFile && <div style={{ fontSize: 10, color: C.success, marginTop: 4 }}>✓ Certificate attached</div>}
                     </div>
                   ))}
                 </div>
@@ -291,11 +293,12 @@ function ApplicationCard({ app, onEdit, onSave, isEditing, onCancel }) {
                 <h4 style={{ fontSize: 13, fontWeight: 700, color: C.navy, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Work Experience
                 </h4>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
                   {experience.map((exp, idx) => (
-                    <div key={idx} style={{ background: C.grayUltra, padding: '8px 12px', borderRadius: 8 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: C.navy }}>{exp.field || '-'}</div>
-                      <div style={{ fontSize: 11, color: C.gray }}>{exp.years ? `${exp.years} years` : ''}</div>
+                    <div key={idx} style={{ background: C.grayUltra, padding: '10px 14px', borderRadius: 8 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: C.navy, marginBottom: 4 }}>{exp.organisation || '-'}</div>
+                      <div style={{ fontSize: 12, color: C.cyan, fontWeight: 500 }}>{exp.position || '-'}</div>
+                      <div style={{ fontSize: 11, color: C.gray, marginTop: 4 }}>{exp.yearsFrom || '-'} {exp.yearsTo ? `- ${exp.yearsTo}` : ''}</div>
                     </div>
                   ))}
                 </div>

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PROJECT="/home/omanwa/PortalDha.bak/dha-portal"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-echo "== Frontend =="
-echo "Project: $PROJECT"
+echo "== DHA Portal Frontend =="
+echo "Project: $SCRIPT_DIR"
 echo
 
-cd "$PROJECT"
+cd "$SCRIPT_DIR"
 npm install
 npm start

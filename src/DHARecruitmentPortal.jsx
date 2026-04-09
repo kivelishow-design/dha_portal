@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { FaUpload, FaFilePdf, FaTimes, FaUserGraduate, FaBriefcase, FaMedal, FaIdCard, FaFileAlt } from "react-icons/fa";
 import dhaLogo from "./dha-logo.png";
 
 const C = {
@@ -319,11 +320,24 @@ function HeroSection({ jobCount, onBackToDashboard }) {
   );
 }
 
-function EducationEntry({ edu, idx, onUpdate, onRemove, canRemove, isLast }) {
+function EducationEntry({ edu, idx, onUpdate, onRemove, canRemove, isLast, onFileChange, onRemoveFile, jobGrade }) {
   const [touched, setTouched] = useState(false);
   
   const needsFieldOfStudy = ["Bachelors Degree", "Masters Degree", "Doctorate (PHD)"].includes(edu.level);
-  const isComplete = edu.level && (needsFieldOfStudy ? edu.fieldOfStudy && edu.institution && edu.year : edu.institution && edu.year);
+  const isAssistantSupport = jobGrade === "DUH 7";
+  const isSupport = jobGrade === "DUH 6";
+  
+  const compulsoryCertLevels = isAssistantSupport 
+    ? ["KCSE Certificate", "Diploma / Certificate"]
+    : isSupport 
+    ? ["KCSE Certificate", "Diploma / Certificate", "Bachelors Degree"]
+    : [];
+
+  const showCertificateUpload = edu.level && true;
+  const isCertCompulsory = compulsoryCertLevels.includes(edu.level);
+
+  const isComplete = edu.level && (needsFieldOfStudy ? edu.fieldOfStudy && edu.institution && edu.year : edu.institution && edu.year)
+    && (!isCertCompulsory || edu.certificateFile);
 
   const lblStyle = { fontSize: 12, fontWeight: 600, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6, display: "block" };
 
@@ -399,13 +413,61 @@ function EducationEntry({ edu, idx, onUpdate, onRemove, canRemove, isLast }) {
           {touched.year && !edu.year && <div className="error-text">Year is required</div>}
         </div>
       </div>
+
+      {showCertificateUpload && (
+        <div style={{ marginTop: 12 }}>
+          <label style={lblStyle}>
+            {edu.level ? `Attach Certificate for ${edu.level} (PDF)` : 'Attach Certificate (PDF)'} {isCertCompulsory && <span className="required-star">*</span>}
+            {!isCertCompulsory && <span style={{ fontSize: 10, color: C.gray, fontWeight: 400, textTransform: 'none', marginLeft: 8 }}>({isCertCompulsory ? 'Required' : 'Optional'})</span>}
+          </label>
+          {edu.certificateFile ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: isCertCompulsory ? C.successLight : C.grayUltra, borderRadius: 8, border: `1px solid ${isCertCompulsory ? C.success : C.grayLight}` }}>
+              <span style={{ fontSize: 12, color: C.navy, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <FaFilePdf style={{ color: C.danger }} /> {edu.certificateFile.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => onRemoveFile(idx)}
+                style={{ background: C.danger, color: '#fff', border: 'none', padding: '4px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }}
+              >
+                <FaTimes />
+              </button>
+            </div>
+          ) : (
+            <div 
+              className={`upload-zone ${touched[`cert_${idx}`] && isCertCompulsory && !edu.certificateFile ? 'error' : ''}`}
+              onClick={() => document.getElementById(`edu-cert-${idx}`).click()}
+              style={{ padding: '1rem', cursor: 'pointer', borderColor: touched[`cert_${idx}`] && isCertCompulsory && !edu.certificateFile ? C.danger : C.grayLight }}
+            >
+              <input
+                id={`edu-cert-${idx}`}
+                type="file"
+                accept=".pdf"
+                onChange={(e) => {
+                  const file = e.target.files[0];
+                  if (file) {
+                    onFileChange(idx, file);
+                    setTouched(t => ({ ...t, [`cert_${idx}`]: true }));
+                  }
+                }}
+                style={{ display: 'none' }}
+              />
+              <p style={{ fontSize: 12, color: C.textMuted }}>
+                <FaUpload style={{ marginRight: 6, color: C.cyan }} />
+                Click to attach certificate (PDF only, max 5MB)
+              </p>
+            </div>
+          )}
+          {touched[`cert_${idx}`] && isCertCompulsory && !edu.certificateFile && <div className="error-text">Certificate is required for this education level</div>}
+        </div>
+      )}
     </div>
   );
 }
 
 function WorkExperienceEntry({ exp, idx, onUpdate, onRemove, canRemove }) {
   const [touched, setTouched] = useState(false);
-  const isComplete = exp.field && exp.years;
+  const isComplete = exp.organisation && exp.position && exp.yearsFrom && exp.yearsTo;
   const lblStyle = { fontSize: 12, fontWeight: 600, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6, display: "block" };
 
   return (
@@ -426,30 +488,55 @@ function WorkExperienceEntry({ exp, idx, onUpdate, onRemove, canRemove }) {
         )}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 12 }}>
         <div>
-          <label style={lblStyle}>Field/Industry <span className="required-star">*</span></label>
+          <label style={lblStyle}>Organisation/Company <span className="required-star">*</span></label>
           <input
-            className={`form-input ${touched.field && !exp.field ? 'error' : ''}`}
-            placeholder="e.g. Healthcare, IT, Education"
-            value={exp.field || ""}
-            onChange={e => onUpdate("field", e.target.value)}
-            onBlur={() => setTouched(t => ({ ...t, field: true }))}
+            className={`form-input ${touched.organisation && !exp.organisation ? 'error' : ''}`}
+            placeholder="e.g. Ministry of Health"
+            value={exp.organisation || ""}
+            onChange={e => onUpdate("organisation", e.target.value)}
+            onBlur={() => setTouched(t => ({ ...t, organisation: true }))}
           />
-          {touched.field && !exp.field && <div className="error-text">Field/Industry is required</div>}
+          {touched.organisation && !exp.organisation && <div className="error-text">Organisation is required</div>}
         </div>
 
         <div>
-          <label style={lblStyle}>Years of Experience <span className="required-star">*</span></label>
+          <label style={lblStyle}>Position/Title <span className="required-star">*</span></label>
           <input
-            className={`form-input ${touched.years && !exp.years ? 'error' : ''}`}
-            type="number"
-            placeholder="e.g. 3"
-            value={exp.years || ""}
-            onChange={e => onUpdate("years", e.target.value)}
-            onBlur={() => setTouched(t => ({ ...t, years: true }))}
+            className={`form-input ${touched.position && !exp.position ? 'error' : ''}`}
+            placeholder="e.g. IT Support Officer"
+            value={exp.position || ""}
+            onChange={e => onUpdate("position", e.target.value)}
+            onBlur={() => setTouched(t => ({ ...t, position: true }))}
           />
-          {touched.years && !exp.years && <div className="error-text">Years of experience is required</div>}
+          {touched.position && !exp.position && <div className="error-text">Position is required</div>}
+        </div>
+
+        <div>
+          <label style={lblStyle}>From (Year) <span className="required-star">*</span></label>
+          <input
+            className={`form-input ${touched.yearsFrom && !exp.yearsFrom ? 'error' : ''}`}
+            type="number"
+            placeholder="e.g. 2019"
+            value={exp.yearsFrom || ""}
+            onChange={e => onUpdate("yearsFrom", e.target.value)}
+            onBlur={() => setTouched(t => ({ ...t, yearsFrom: true }))}
+          />
+          {touched.yearsFrom && !exp.yearsFrom && <div className="error-text">Start year is required</div>}
+        </div>
+
+        <div>
+          <label style={lblStyle}>To (Year) <span className="required-star">*</span></label>
+          <input
+            className={`form-input ${touched.yearsTo && !exp.yearsTo ? 'error' : ''}`}
+            type="number"
+            placeholder="e.g. 2023 or Current"
+            value={exp.yearsTo || ""}
+            onChange={e => onUpdate("yearsTo", e.target.value)}
+            onBlur={() => setTouched(t => ({ ...t, yearsTo: true }))}
+          />
+          {touched.yearsTo && !exp.yearsTo && <div className="error-text">End year is required</div>}
         </div>
       </div>
     </div>
@@ -469,10 +556,9 @@ function ApplyForm({ job }) {
     disabilityCertificateFile: null,
     vacancyNumber: job.ref,
     jobGroup: job.grade,
-    educationBackground: [{ level: "", fieldOfStudy: "", institution: "", year: "" }],
-    workExperience: [{ field: "", years: "" }],
-    professionalCerts: "",
-    professionalCertsFiles: [],
+    educationBackground: [{ level: "", fieldOfStudy: "", institution: "", year: "", certificateFile: null }],
+    workExperience: [{ organisation: "", position: "", yearsFrom: "", yearsTo: "" }],
+    professionalCerts: [{ name: "", issuer: "", file: null }],
     email: "",
     phone: "",
     cvFile: null,
@@ -497,13 +583,21 @@ function ApplyForm({ job }) {
 
   const isEducationComplete = (edu) => {
     const needsFieldOfStudy = ["Bachelors Degree", "Masters Degree", "Doctorate (PHD)"].includes(edu.level);
+    const isAssistantSupport = job.grade === "DUH 7";
+    const isSupport = job.grade === "DUH 6";
+    const needsCertificate = isAssistantSupport 
+      ? ["KCSE Certificate", "Diploma / Certificate"].includes(edu.level)
+      : isSupport 
+      ? ["KCSE Certificate", "Diploma / Certificate", "Bachelors Degree"].includes(edu.level)
+      : false;
     if (!edu.level || !edu.institution || !edu.year) return false;
     if (needsFieldOfStudy && !edu.fieldOfStudy) return false;
+    if (needsCertificate && !edu.certificateFile) return false;
     return true;
   };
 
   const isWorkExperienceComplete = (exp) => {
-    return exp.field && exp.years;
+    return exp.organisation && exp.position && exp.yearsFrom && exp.yearsTo;
   };
 
   const canAddEducation = form.educationBackground.every(edu => isEducationComplete(edu));
@@ -517,7 +611,7 @@ function ApplyForm({ job }) {
 
   const addEducation = () => {
     if (canAddEducation) {
-      setForm(f => ({ ...f, educationBackground: [...f.educationBackground, { level: "", fieldOfStudy: "", institution: "", year: "" }] }));
+      setForm(f => ({ ...f, educationBackground: [...f.educationBackground, { level: "", fieldOfStudy: "", institution: "", year: "", certificateFile: null }] }));
     }
   };
 
@@ -525,6 +619,22 @@ function ApplyForm({ job }) {
     if (form.educationBackground.length > 1) {
       setForm(f => ({ ...f, educationBackground: f.educationBackground.filter((_, i) => i !== idx) }));
     }
+  };
+
+  const handleEducationFileChange = (idx, file) => {
+    if (file && file.type === 'application/pdf' && file.size <= 5 * 1024 * 1024) {
+      const newEducation = [...form.educationBackground];
+      newEducation[idx] = { ...newEducation[idx], certificateFile: file };
+      setForm(f => ({ ...f, educationBackground: newEducation }));
+    } else {
+      setError("Only PDF files under 5MB are allowed");
+    }
+  };
+
+  const handleEducationFileRemove = (idx) => {
+    const newEducation = [...form.educationBackground];
+    newEducation[idx] = { ...newEducation[idx], certificateFile: null };
+    setForm(f => ({ ...f, educationBackground: newEducation }));
   };
 
   const updateWorkExperience = (idx, field, value) => {
@@ -535,7 +645,7 @@ function ApplyForm({ job }) {
 
   const addWorkExperience = () => {
     if (canAddWorkExperience) {
-      setForm(f => ({ ...f, workExperience: [...f.workExperience, { field: "", years: "" }] }));
+      setForm(f => ({ ...f, workExperience: [...f.workExperience, { organisation: "", position: "", yearsFrom: "", yearsTo: "" }] }));
     }
   };
 
@@ -700,24 +810,28 @@ function ApplyForm({ job }) {
         {multiple ? (
           form[field]?.length > 0 ? (
             <div style={{ textAlign: 'left' }}>
-              <p style={{ fontSize: 12, color: C.success, marginBottom: 8, fontWeight: 600 }}>✓ {form[field].length} file(s) selected</p>
+              <p style={{ fontSize: 12, color: C.success, marginBottom: 8, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <FaFilePdf style={{ color: C.success }} /> {form[field].length} file(s) selected
+              </p>
               {form[field].map((file, idx) => (
                 <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', background: C.grayUltra, borderRadius: 6, marginBottom: 6 }}>
-                  <span style={{ fontSize: 12, color: C.navy }}>📄 {file.name}</span>
+                  <span style={{ fontSize: 12, color: C.navy, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <FaFileAlt style={{ color: C.danger }} /> {file.name}
+                  </span>
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); removeFile(field, idx); }}
                     style={{ background: C.danger, color: '#fff', border: 'none', padding: '2px 8px', borderRadius: 4, fontSize: 10, cursor: 'pointer' }}
                   >
-                    ✕
+                    <FaTimes style={{ fontSize: 10 }} />
                   </button>
                 </div>
               ))}
-              <p style={{ fontSize: 11, color: C.cyan, marginTop: 8, cursor: 'pointer' }}>+ Click to add more files</p>
+              <p style={{ fontSize: 11, color: C.cyan, marginTop: 8, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>+ Add more files</p>
             </div>
           ) : (
             <>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>📁</div>
+              <FaUpload style={{ fontSize: 32, color: C.cyan, marginBottom: 8 }} />
               <p style={{ fontSize: 13, color: C.navy, marginBottom: 4 }}>Click to upload PDF files</p>
               <p style={{ fontSize: 11, color: C.gray }}>or drag and drop</p>
             </>
@@ -725,18 +839,20 @@ function ApplyForm({ job }) {
         ) : (
           form[field] ? (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: C.grayUltra, borderRadius: 8 }}>
-              <span style={{ fontSize: 13, color: C.navy }}>📄 {form[field].name}</span>
+              <span style={{ fontSize: 13, color: C.navy, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <FaFilePdf style={{ color: C.danger, fontSize: 18 }} /> {form[field].name}
+              </span>
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); removeFile(field); }}
-                style={{ background: C.danger, color: '#fff', border: 'none', padding: '4px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }}
+                style={{ background: C.danger, color: '#fff', border: 'none', padding: '4px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
               >
-                ✕ Remove
+                <FaTimes style={{ fontSize: 10 }} /> Remove
               </button>
             </div>
           ) : (
             <>
-              <div style={{ fontSize: 32, marginBottom: 8 }}>📄</div>
+              <FaUpload style={{ fontSize: 32, color: C.cyan, marginBottom: 8 }} />
               <p style={{ fontSize: 13, color: C.navy, marginBottom: 4 }}>Click to upload PDF file</p>
               <p style={{ fontSize: 11, color: C.gray }}>or drag and drop</p>
             </>
@@ -1037,6 +1153,9 @@ function ApplyForm({ job }) {
               onRemove={() => removeEducation(idx)}
               canRemove={form.educationBackground.length > 1}
               isLast={idx === form.educationBackground.length - 1}
+              onFileChange={handleEducationFileChange}
+              onRemoveFile={handleEducationFileRemove}
+              jobGrade={job.grade}
             />
           </div>
         ))}
@@ -1075,19 +1194,109 @@ function ApplyForm({ job }) {
         </button>
 
         <div style={{ gridColumn: "1 / -1" }}><div className="section-divider">Professional Certifications</div></div>
-        <TextArea
-          label="List all certifications you have"
-          field="professionalCerts"
-          placeholder="e.g. DHIS2 Certification, CISM, PMP, AWS Certified..."
-          required={false}
-        />
         <div style={{ gridColumn: "1 / -1" }}>
-          <FileUpload
-            label="Attach proof for all certifications (PDF)"
-            field="professionalCertsFiles"
-            multiple={true}
-            required={false}
-          />
+          <p style={{ fontSize: 12, color: C.textMuted, marginBottom: 12 }}>Add relevant professional certifications you hold (optional)</p>
+          {form.professionalCerts.map((cert, idx) => (
+            <div key={idx} style={{ background: C.grayUltra, borderRadius: 10, padding: "1rem", marginBottom: 10, border: "2px solid transparent" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: C.navy }}>Certification {idx + 1}</span>
+                <button type="button" onClick={() => {
+                  const newCerts = form.professionalCerts.filter((_, i) => i !== idx);
+                  setForm(f => ({ ...f, professionalCerts: newCerts }));
+                }} style={{ background: C.danger, color: "#fff", border: "none", padding: "4px 10px", borderRadius: 4, fontSize: 11, cursor: "pointer" }}>
+                  Remove
+                </button>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 600, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4, display: "block" }}>
+                    Certification Name <span style={{ color: C.danger }}>*</span>
+                  </label>
+                  <input
+                    className="form-input"
+                    placeholder="e.g. DHIS2 Certification"
+                    value={cert.name || ""}
+                    onChange={e => {
+                      const newCerts = [...form.professionalCerts];
+                      newCerts[idx] = { ...newCerts[idx], name: e.target.value };
+                      setForm(f => ({ ...f, professionalCerts: newCerts }));
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: 11, fontWeight: 600, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4, display: "block" }}>
+                    Issuing Organization
+                  </label>
+                  <input
+                    className="form-input"
+                    placeholder="e.g. WHO, HIMSS"
+                    value={cert.issuer || ""}
+                    onChange={e => {
+                      const newCerts = [...form.professionalCerts];
+                      newCerts[idx] = { ...newCerts[idx], issuer: e.target.value };
+                      setForm(f => ({ ...f, professionalCerts: newCerts }));
+                    }}
+                  />
+                </div>
+              </div>
+              <div style={{ marginTop: 10 }}>
+                <label style={{ fontSize: 11, fontWeight: 600, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4, display: "block" }}>
+                  Attach Certificate (PDF)
+                </label>
+                {cert.file ? (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: C.successLight, borderRadius: 8, border: `1px solid ${C.success}` }}>
+                    <span style={{ fontSize: 12, color: C.navy, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <FaFilePdf style={{ color: C.danger }} /> {cert.file.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const newCerts = [...form.professionalCerts];
+                        newCerts[idx] = { ...newCerts[idx], file: null };
+                        setForm(f => ({ ...f, professionalCerts: newCerts }));
+                      }}
+                      style={{ background: C.danger, color: '#fff', border: 'none', padding: '4px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }}
+                    >
+                      <FaTimes />
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    className="upload-zone"
+                    onClick={() => document.getElementById(`prof-cert-${idx}`).click()}
+                    style={{ padding: '0.75rem', cursor: 'pointer' }}
+                  >
+                    <input
+                      id={`prof-cert-${idx}`}
+                      type="file"
+                      accept=".pdf"
+                      onChange={(e) => {
+                        const file = e.target.files[0];
+                        if (file && file.type === 'application/pdf' && file.size <= 5 * 1024 * 1024) {
+                          const newCerts = [...form.professionalCerts];
+                          newCerts[idx] = { ...newCerts[idx], file: file };
+                          setForm(f => ({ ...f, professionalCerts: newCerts }));
+                        }
+                      }}
+                      style={{ display: 'none' }}
+                    />
+                    <p style={{ fontSize: 11, color: C.textMuted }}>
+                      <FaUpload style={{ marginRight: 6, color: C.cyan }} />
+                      Attach certificate (PDF only, max 5MB)
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => setForm(f => ({ ...f, professionalCerts: [...f.professionalCerts, { name: "", issuer: "", file: null }] }))}
+            className="ghost-btn"
+            style={{ marginTop: 8 }}
+          >
+            + Add Certification
+          </button>
         </div>
 
         <div style={{ gridColumn: "1 / -1" }}><div className="section-divider">Supporting Documents</div></div>
