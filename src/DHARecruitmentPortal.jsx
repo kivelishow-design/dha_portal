@@ -117,6 +117,50 @@ const COUNTIES = [
   "Nyamira", "Vihiga", "Bungoma", "Busia", "Other",
 ];
 
+const SUBCOUNTIES = {
+  "Nairobi": ["Starehe", "Kamukunji", "Lang'ata", "Kibra", "Makadara", "Mathare", "Kasarani", "Roysambu", "Embakasi South", "Embakasi North", "Embakasi Central", "Embakasi West", "Embakasi East"],
+  "Mombasa": ["Mvita", "Jomvu", "Kisauni", "Nyali", "Likoni", "Changamwe", "Port Reitz", "Mwatate", "Wundanyi"],
+  "Kisumu": ["Kisumu East", "Kisumu West", "Kisumu Central", "Seme", "Nyando", "Muhoroni", "Nyakach"],
+  "Nakuru": ["Nakuru East", "Nakuru West", "Naivasha", "Molo", "Kuresoi North", "Kuresoi South", "Rongai", "Subukia", "Gilgil", "Bahati"],
+  "Uasin Gishu": ["Ainabkoi", "Kapseret", "Kesses", "Moiben", "Turbo", "Soy", "Ziwa"],
+  "Kiambu": ["Kiambu", "Thika Town", "Ruiru", "Githunguri", "Juja", "Kabete", "Limuru", "Kikuyu", " Gatundu South", "Gatundu North", "Kiambaa"],
+  "Machakos": ["Machakos Town", "Masinga", "Kangundo", "Matuu", "Yatta", "Kathiani", "Athi River", "Kalama"],
+  "Kajiado": ["Kajiado Central", "Kajiado North", "Kajiado East", "Kajiado West", "Loitokitok", "Mashuuru"],
+  "Nyeri": ["Nyeri Town", "Mukurwe-ini", "Mathira", "Othaya", "Kieni", "Tetu"],
+  "Meru": ["Imenti South", "Imenti Central", "Imenti North", "Buuri", "Tigania West", "Tigania East", "Igembe South", "Igembe Central", "Igembe North"],
+  "Kisii": ["Kisii Town", "Nyamira", "Keroka", "Masaba South", "Nyamira North", "Mosocho", "Bomachoge Chache", "Bomachoge Borabu"],
+  "Kakamega": ["Kakamega Central", "Kakamega East", "Kakamega West", "Kakamega North", "Lurambi", "Mumias West", "Mumias East", "Matungu", "Kabras", "Navakholo", "Lugari", "Malava", "Shinyalu"],
+  "Kilifi": ["Kilifi South", "Kilifi North", "Malindi", "Lamu West", "Lamu East", "Taveta", "Wundanyi", "Mwatate", "Kaloleni", "Rabai"],
+  "Kwale": ["Kwale Town", "Msambweni", "Lungalunga", "Matuga", "Kinango"],
+  "Garissa": ["Garissa Town", "Daadab", "Balambala", "Lagdera", "Dujis", "Fafi", "Ijara"],
+  "Wajir": ["Wajir Town", "Wajir East", "Wajir West", "Wajir North", "Buna", "Tarbaj", " Eldas"],
+  "Mandera": ["Mandera Town", "Mandera East", "Mandera West", "Banissa", "Lafey", "Kutulo"],
+  "Marsabit": ["Marsabit Town", "Moyale", "Laisamis", "North Horr", "Saku"],
+  "Isiolo": ["Isiolo Town", "Merti", "Isiolo North", "Isiolo South", "Garba Tulla"],
+  "Tharaka-Nithi": ["Chuka", "Maara", "Igambang'ombe", "Tharaka", "Nkondi"],
+  "Embu": ["Embu Town", "Manyatta", "Runyenjes", "Mbeere South", "Mbeere North"],
+  "Kitui": ["Kitui Town", "Mwingi North", "Mwingi Central", "Mwingi West", "Kitui West", "Kitui Rural", "Kitui East", "Zombe-Mwitika"],
+  "Makueni": ["Makueni Town", "Kaiti", "Mbooni", "Kilome", "Kibwezi West", "Kibwezi East"],
+  "Nyandarua": ["Ol Kalou", "Ndaragwa", "Ol Joro-Orok", "Kinangop", "Kipipiri", "Mirangine"],
+  "Laikipia": ["Laikipia East", "Laikipia West", "Laikipia North", "Nanyuki", "Rumuruti"],
+  "Samburu": ["Samburu Central", "Samburu North", "Samburu East", "Mararal", "Wamba"],
+  "Trans Nzoia": ["Kwanza", "Endebess", "Kiminini", "Saboti", "Kapenguria", "Sigor"],
+  "West Pokot": ["Kapenguria", "Sigor", "Kacheliba", "Konoin", "Pokot South", "West Pokot"],
+  "Elgeyo-Marakwet": ["Keiyo North", "Keiyo South", "Marakwet East", "Marakwet West"],
+  "Nandi": ["Nandi Hills", "Emgwen", "Chesumei", "Kapsabet", "Aldai", "Mosop"],
+  "Baringo": ["Baringo Central", "Baringo North", "Baringo South", "Koibatek", "Eldama Ravine", "Mogotio", "Tiaty"],
+  "Kericho": ["Kericho Town", "Ainamoi", "Kipkelion East", "Kipkelion West", "Londiani", "Bureti", "Soin Sigowet"],
+  "Bomet": ["Bomet Town", "Chepalungu", "Sotik", "Konoin", "Bomet East"],
+  "Siaya": ["Siaya Town", "Ugenya", "Ugunja", "Alego Usonga", "Gem", "Bondo", "Rarieda"],
+  "Homa Bay": ["Homa Bay Town", "Kasipul", "Kabondo NyALUO", "Karachuonyo", "Ndhiwa", "Rangwe", "Homa Bay West", "Mbita", "Suba South"],
+  "Migori": ["Migori Town", "Rongo", "Awendo", "Suna West", "Suna East", "Kuria West", "Kuria East", "Nyatike"],
+  "Nyamira": ["Nyamira Town", "Borabu", "Nyaribari Masaba", "Nyaribari Chache", "Kitutu Masaba"],
+  "Vihiga": ["Vihiga Town", "Sabatia", "Luanda", "Emuhaya", "Hamisi"],
+  "Bungoma": ["Bungoma Town", "Webuye West", "Webuye East", "Kimilili", "Bungoma West", "Bungoma North", "Bungoma East", "Bungoma South", "Sirisia", "Mwandama", "Tongaren"],
+  "Busia": ["Busia Town", "Butula", "Funyula", "Nambale", "Matayos", "Luanda", "Bunyala"],
+  "Other": ["Other"]
+};
+
 const ETHNIC_GROUPS = [
   "Kikuyu", "Luhya", "Luo", "Kalenjin", "Kamba", "Kisii", "Meru",
   "Mijikenda", "Somali", "Turkana", "Maasai", "Borana", "Rendille",
@@ -546,12 +590,14 @@ function WorkExperienceEntry({ exp, idx, onUpdate, onRemove, canRemove }) {
 function ApplyForm({ job }) {
   const [form, setForm] = useState({
     firstName: "",
+    otherName: "",
     surname: "",
     idNo: "",
     age: "",
     gender: "",
     ethnicGroup: "",
     homeCounty: "",
+    subCounty: "",
     disabilityStatus: "",
     disabilityCertificateFile: null,
     vacancyNumber: job.ref,
@@ -563,7 +609,7 @@ function ApplyForm({ job }) {
     phone: "",
     cvFile: null,
     idFile: null,
-    statementOfSuitability: "",
+    coverLetterFile: null,
   });
 
   const [touched, setTouched] = useState({});
@@ -667,7 +713,7 @@ function ApplyForm({ job }) {
       { field: 'disabilityStatus', label: 'Disability Status' },
       { field: 'email', label: 'Email Address' },
       { field: 'phone', label: 'Phone Number' },
-      { field: 'statementOfSuitability', label: 'Statement of Suitability' },
+      { field: 'coverLetterFile', label: 'Cover Letter' },
     ];
 
     for (const { field, label } of required) {
@@ -1120,12 +1166,14 @@ function ApplyForm({ job }) {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         <div style={{ gridColumn: "1 / -1" }}><div className="section-divider">Personal Information</div></div>
         <Input label="First Name" field="firstName" placeholder="e.g. Amina" />
-        <Input label="Surname" field="surname" placeholder="e.g. Wanjiku" />
+        <Input label="Other Name" field="otherName" placeholder="e.g. Wanjiku" />
+        <Input label="Surname" field="surname" placeholder="e.g. Kamau" />
         <Input label="National Identity Number" field="idNo" placeholder="Enter your ID number" />
         <Input label="Age" field="age" type="number" placeholder="e.g. 28" />
-        <Select label="Gender" field="gender" options={["Male", "Female", "Prefer not to say"]} />
+        <Select label="Gender" field="gender" options={["Male", "Female"]} />
         <Select label="Ethnic Group" field="ethnicGroup" options={ETHNIC_GROUPS} />
         <Select label="Home County" field="homeCounty" options={COUNTIES} />
+        <Select label="Sub-County" field="subCounty" options={form.homeCounty ? (SUBCOUNTIES[form.homeCounty] || ["Select a county first"]) : ["Select a county first"]} />
         <Select label="Disability Status" field="disabilityStatus" options={["No", "Yes"]} />
         {form.disabilityStatus === "Yes" && (
           <div style={{ gridColumn: "1 / -1" }}>
@@ -1311,12 +1359,17 @@ function ApplyForm({ job }) {
           required={true}
         />
 
-        <div style={{ gridColumn: "1 / -1" }}><div className="section-divider">Statement of Suitability</div></div>
-        <TextArea
-          label="Statement of Suitability"
-          field="statementOfSuitability"
-          placeholder="Briefly state why you are suitable for this position (max 300 words)..."
-        />
+        <div style={{ gridColumn: "1 / -1" }}><div className="section-divider">Cover Letter</div></div>
+        <div style={{ gridColumn: "1 / -1" }}>
+          <p style={{ fontSize: 11, color: C.gray, marginBottom: 10 }}>
+            <em>Cover letter should be addressed to the Chief Executive Officer, Digital Health Agency (DHA)</em>
+          </p>
+          <FileUpload
+            label="Upload Cover Letter"
+            field="coverLetterFile"
+            required={true}
+          />
+        </div>
       </div>
 
       <div style={{ display: "flex", gap: 12, marginTop: "1.5rem", alignItems: "center", flexWrap: "wrap" }}>
