@@ -26,6 +26,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(() => localStorage.getItem('token'));
   const [loading, setLoading] = useState(true);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
 
   useEffect(() => {
     const initAuth = async () => {
@@ -45,6 +46,7 @@ export function AuthProvider({ children }) {
           const data = await parseJsonOrThrow(res);
           setToken(storedToken);
           setUser(data);
+          setMustChangePassword(data.mustChangePassword || false);
         } else {
           localStorage.removeItem('token');
           setToken(null);
@@ -77,6 +79,7 @@ export function AuthProvider({ children }) {
     localStorage.setItem('token', data.token);
     setToken(data.token);
     setUser(data.user);
+    setMustChangePassword(data.mustChangePassword || false);
     return data;
   };
 
@@ -103,10 +106,15 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);
+    setMustChangePassword(false);
+  };
+
+  const onPasswordChanged = () => {
+    setMustChangePassword(false);
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, loading }}>
+    <AuthContext.Provider value={{ user, token, login, register, logout, loading, mustChangePassword, onPasswordChanged }}>
       {children}
     </AuthContext.Provider>
   );

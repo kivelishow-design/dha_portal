@@ -108,13 +108,14 @@ const JOBS = [
 ];
 
 const COUNTIES = [
-  "Nairobi", "Mombasa", "Kisumu", "Nakuru", "Uasin Gishu", "Kiambu",
-  "Machakos", "Kajiado", "Nyeri", "Meru", "Kisii", "Kakamega",
-  "Kilifi", "Kwale", "Garissa", "Wajir", "Mandera", "Marsabit",
-  "Isiolo", "Tharaka-Nithi", "Embu", "Kitui", "Makueni", "Nyandarua",
-  "Laikipia", "Samburu", "Trans Nzoia", "West Pokot", "Elgeyo-Marakwet",
-  "Nandi", "Baringo", "Kericho", "Bomet", "Siaya", "Homa Bay", "Migori",
-  "Nyamira", "Vihiga", "Bungoma", "Busia", "Other",
+  "Mombasa", "Kwale", "Kilifi", "Tana River", "Lamu", "Taita-Taveta",
+  "Garissa", "Wajir", "Mandera", "Marsabit", "Isiolo", "Meru",
+  "Tharaka-Nithi", "Embu", "Kitui", "Machakos", "Makueni", "Nyandarua",
+  "Nyeri", "Kirinyaga", "Murang'a", "Kiambu", "Turkana", "West Pokot",
+  "Samburu", "Trans Nzoia", "Uasin Gishu", "Elgeyo-Marakwet", "Nandi",
+  "Baringo", "Laikipia", "Nakuru", "Narok", "Kajiado", "Kericho",
+  "Bomet", "Kakamega", "Vihiga", "Bungoma", "Busia", "Siaya",
+  "Kisumu", "Homa Bay", "Migori", "Kisii", "Nyamira", "Nairobi",
 ];
 
 const SUBCOUNTIES = {
@@ -158,13 +159,21 @@ const SUBCOUNTIES = {
   "Vihiga": ["Vihiga Town", "Sabatia", "Luanda", "Emuhaya", "Hamisi"],
   "Bungoma": ["Bungoma Town", "Webuye West", "Webuye East", "Kimilili", "Bungoma West", "Bungoma North", "Bungoma East", "Bungoma South", "Sirisia", "Mwandama", "Tongaren"],
   "Busia": ["Busia Town", "Butula", "Funyula", "Nambale", "Matayos", "Luanda", "Bunyala"],
-  "Other": ["Other"]
 };
 
 const ETHNIC_GROUPS = [
-  "Kikuyu", "Luhya", "Luo", "Kalenjin", "Kamba", "Kisii", "Meru",
-  "Mijikenda", "Somali", "Turkana", "Maasai", "Borana", "Rendille",
-  "Pokot", "Samburu", "Taita", "Taveta", "Tharaka", "Embu", "Other",
+  "Kikuyu", "Luhya", "Kalenjin", "Luo", "Kamba", "Somali", "Kisii", "Mijikenda",
+  "Meru", "Maasai", "Turkana", "Teso", "Embu", "Taita", "Samburu", "Kuria",
+  "Borana", "Tharaka", "Mbeere", "Orma", "Suba", "Gabra", "Pokomo", "Rendile",
+  "Bajuni", "Kenyan Arabs", "Swahili", "Kenyan Asians", "Burji", "Njemps",
+  "Sakuye", "Taveta", "Dorobo", "Walwana", "Nubi", "Aweer", "Dasenach",
+  "Makonde", "Wayyu", "Kenyan Europeans", "Konso", "Yaaku", "Ogiek", "Bukusu",
+  "Maragoli", "Maragulu", "Munyyola", "Digo", "Chonyi", "Duruma", "Giriama",
+  "Rabai", "Kambe", "Jibana", "Kauma", "Ribe", "Dahalo", "Boni", "El Molo",
+  "Kipsigis", "Nandi", "Keiyo", "Marakwet", "Tugen", "Kaplel", "Terik", "Sabaot",
+  "Cherangany", "Arror", "Endorois", "Sengwer", "Omo", "Watende", "Malakote",
+  "Wardei", "Ajuran", "Garre", "Ogaden", "Wata", "Lembus", "Galjeel",
+  "Sanye", "Murye", "Rendille", "Borama"
 ];
 
 const EDUCATION_LEVELS = [
@@ -332,7 +341,7 @@ function HeroSection({ jobCount, onBackToDashboard }) {
             borderRadius: 20, padding: "5px 16px", marginBottom: "1.5rem",
           }}>
             <div style={{ width: 7, height: 7, borderRadius: "50%", background: C.cyan, animation: "pulse 2s ease-in-out infinite" }} />
-            <span style={{ color: C.cyan, fontSize: 12, fontWeight: 700, letterSpacing: "1px" }}>ACTIVE RECRUITMENT — FY 2025/2026</span>
+            <span style={{ color: C.cyan, fontSize: 12, fontWeight: 700, letterSpacing: "1px" }}>ACTIVE RECRUITMENT — FY 2026/2026</span>
           </div>
           <h1 style={{ color: "#fff", fontSize: 46, fontWeight: 800, lineHeight: 1.1, marginBottom: "1rem" }}>
             Join the Future of<br /><span style={{ color: C.cyan }}>Digital Healthcare</span> in Kenya
@@ -1553,7 +1562,7 @@ export default function DHARecruitmentPortal({ onBackToDashboard }) {
 
             <div style={{ padding: "1rem 1.5rem", borderTop: `1px solid ${C.grayLight}`, background: C.navy }}>
               <img src={dhaLogo} alt="DHA" style={{ height: 28, objectFit: "contain" }} />
-              <p style={{ fontSize: 11, color: "rgba(255,255,255,0.35)", marginTop: 6 }}>© 2025 Digital Health Agency, Kenya</p>
+              <p style={{ fontSize: 11, color: "rgba(255,255,255,0.35)", marginTop: 6 }}>© 2026 Digital Health Agency, Kenya</p>
             </div>
           </div>
 

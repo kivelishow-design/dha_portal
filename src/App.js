@@ -4,10 +4,11 @@ import AuthPage from './AuthPage';
 import Dashboard from './Dashboard';
 import DHARecruitmentPortal from './DHARecruitmentPortal';
 import ResetPassword from './ResetPassword';
+import ChangePassword from './ChangePassword';
 import './App.css';
 
 function MainApp() {
-  const { user, loading } = useAuth();
+  const { user, loading, mustChangePassword } = useAuth();
   const [showJobs, setShowJobs] = useState(false);
 
   if (window.location.pathname === '/reset-password') {
@@ -24,6 +25,10 @@ function MainApp() {
 
   if (!user && !showJobs) {
     return <AuthPage mode="login" />;
+  }
+
+  if (mustChangePassword) {
+    return <ChangePassword onComplete={() => {}} />;
   }
 
   return (

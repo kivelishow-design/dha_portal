@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from './AuthContext';
-import { FaUser, FaEnvelope, FaLock, FaPhone, FaMapMarkerAlt, FaGenderless, FaIdCard, FaEye, FaEyeSlash } from 'react-icons/fa';
+import { FaUser, FaEnvelope, FaLock, FaPhone, FaMapMarkerAlt, FaGenderless, FaIdCard } from 'react-icons/fa';
 import { MdVisibility, MdVisibilityOff } from 'react-icons/md';
 import dhaLogo from './dha-logo.png';
 
@@ -22,13 +22,79 @@ const C = {
 };
 
 const COUNTIES = [
-  "Nairobi", "Mombasa", "Kisumu", "Nakuru", "Uasin Gishu", "Kiambu",
-  "Machakos", "Kajiado", "Nyeri", "Meru", "Kisii", "Kakamega",
-  "Kilifi", "Kwale", "Garissa", "Wajir", "Mandera", "Marsabit",
-  "Isiolo", "Tharaka-Nithi", "Embu", "Kitui", "Makueni", "Nyandarua",
-  "Laikipia", "Samburu", "Trans Nzoia", "West Pokot", "Elgeyo-Marakwet",
-  "Nandi", "Baringo", "Kericho", "Bomet", "Siaya", "Homa Bay", "Migori",
-  "Nyamira", "Vihiga", "Bungoma", "Busia", "Other"
+  "Mombasa", "Kwale", "Kilifi", "Tana River", "Lamu", "Taita-Taveta",
+  "Garissa", "Wajir", "Mandera", "Marsabit", "Isiolo", "Meru",
+  "Tharaka-Nithi", "Embu", "Kitui", "Machakos", "Makueni", "Nyandarua",
+  "Nyeri", "Kirinyaga", "Murang'a", "Kiambu", "Turkana", "West Pokot",
+  "Samburu", "Trans Nzoia", "Uasin Gishu", "Elgeyo-Marakwet", "Nandi",
+  "Baringo", "Laikipia", "Nakuru", "Narok", "Kajiado", "Kericho",
+  "Bomet", "Kakamega", "Vihiga", "Bungoma", "Busia", "Siaya",
+  "Kisumu", "Homa Bay", "Migori", "Kisii", "Nyamira", "Nairobi"
+];
+
+const SUBCOUNTIES = {
+  "Mombasa": ["Likoni", "Mvita", "Changamwe", "Jomvu", "Kisauni", "Nyali"],
+  "Kwale": ["Ganze", "Kaloleni", "Kilifi North", "Kilifi South", "Magarini", "Malindi", "Rabai", "Matuga", "Msambweni", "Kinango", "Lunga Lunga"],
+  "Kilifi": ["Chonyi", "Ganze", "Kaloleni", "Kauma", "Kilifi North", "Kilifi South", "Magarini", "Malindi", "Rabai"],
+  "Tana River": ["Bura", "Galole", "Garsen"],
+  "Lamu": ["Lamu West", "Lamu East"],
+  "Taita-Taveta": ["Taveta", "Wundanyi", "Mwatate", "Voi"],
+  "Garissa": ["Daadab", "Fafi", "Garissa Township", "Hulugho", "Ijara", "Lagdera", "Balambala"],
+  "Wajir": ["Wajir East", "Wajir West", "Wajir North", "Wajir South", "Eldas", "Tarbaj"],
+  "Mandera": ["Mandera East", "Mandera West", "Banisa", "Mandera North", "Lafey", "Mandera Central", "Kutullo", "Arabia", "Kiliwehiri"],
+  "Marsabit": ["Marsabit Central", "Marsabit North", "Marsabit South", "Laisamis", "Moyale"],
+  "Isiolo": ["Isiolo", "Merti", "Garbatulla"],
+  "Meru": ["Buuri East", "Buuri West", "Igembe North", "Igembe South", "Igembe Central", "Imenti North", "Imenti South", "Imenti Central", "Tigania East", "Tigania West"],
+  "Tharaka-Nithi": ["Tharaka North", "Tharaka South", "Meru South"],
+  "Embu": ["Manyatta", "Mbeere North", "Mbeere South", "Runyenjes"],
+  "Kitui": ["Kitui West", "Kitui Central", "Kitui Rural", "Kitui South", "Kitui East", "Mwingi North", "Mwingi West", "Mwingi Central"],
+  "Machakos": ["Machakos Town", "Mavoko", "Masinga", "Yatta", "Kangundo", "Kathiani", "Matungulu", "Athi River"],
+  "Makueni": ["Makueni", "Kaiti", "Kilome", "Kibwezi East", "Kibwezi West", "Nzaui", "Kathonzweni", "Mbooni East", "Mbooni West"],
+  "Nyandarua": ["Kinangop", "Kipipiri", "Ol Joro Orok", "Ndaragwa", "Ol Kalou"],
+  "Nyeri": ["Nyeri Town", "Mathira East", "Mathira West", "Tetu", "Mukurweni", "Kieni East", "Kieni West", "Othaya"],
+  "Kirinyaga": ["Kirinyaga Central", "Kirinyaga East", "Kirinyaga West", "Mwea East", "Mwea West"],
+  "Murang'a": ["Kangema", "Kiharu", "Mathioya", "Kigumo", "Kandara", "Maragwa", "Gatanga"],
+  "Kiambu": ["Gatundu North", "Gatundu South", "Githunguri", "Juja", "Kabete", "Kiambaa", "Kiambu", "Kikuyu", "Limuru", "Ruiru", "Thika Town", "Lari"],
+  "Turkana": ["Turkana East", "Turkana West", "Turkana South", "Loima", "Turkana Central", "Turkana North"],
+  "West Pokot": ["West Pokot", "North Pokot", "Central Pokot", "Pokot South"],
+  "Samburu": ["Samburu East", "Samburu North", "Samburu West"],
+  "Trans Nzoia": ["Cherangany", "Saboti", "Kwanza", "Kiminini", "Endebess"],
+  "Uasin Gishu": ["Turbo", "Kesses", "Soy", "Moiben", "Kapseret", "Ainabkoi"],
+  "Elgeyo-Marakwet": ["Keiyo North", "Keiyo South", "Marakwet East", "Marakwet West"],
+  "Nandi": ["Mosop", "Emgwen", "Chesumei", "Nandi Hills", "Aldai"],
+  "Baringo": ["Baringo Central", "Baringo North", "Baringo South", "Eldama Ravine", "Mogotio", "Tiaty"],
+  "Laikipia": ["Laikipia East", "Laikipia North", "Laikipia West", "Laikipia Central", "Nyahururu"],
+  "Nakuru": ["Naivasha", "Nakuru Town West", "Nakuru Town East", "Kuresoi South", "Kuresoi North", "Molo", "Rongai", "Subukia", "Njoro", "Gilgil", "Bahati"],
+  "Narok": ["Narok North", "Narok West", "Narok East", "Narok South", "Transmara East", "Transmara West"],
+  "Kajiado": ["Isinya", "Kajiado Central", "Kajiado North", "Loitokitok", "Mashuuru"],
+  "Kericho": ["Bureti", "Belgut", "Ainamoi", "Soin/Sigowet", "Kipkelion East", "Kipkelion West"],
+  "Bomet": ["Bomet Central", "Bomet East", "Chepalungu", "Sotik", "Konoin"],
+  "Kakamega": ["Butere", "Kakamega Central", "Kakamega East", "Kakamega North", "Kakamega South", "Khwisero", "Lugari", "Lukuyani", "Lurambi", "Matete", "Mumias", "Matungu", "Navakholo"],
+  "Vihiga": ["Emuhaya", "Hamisi", "Sabatia", "Vihiga", "Luanda"],
+  "Bungoma": ["Bumula", "Kabuchai", "Kanduyi", "Kimilili", "Mt Elgon", "Sirisia", "Tongaren", "Webuye East", "Webuye West"],
+  "Busia": ["Budalangi", "Butula", "Funyula", "Matayos", "Nambele", "Teso North", "Teso South"],
+  "Siaya": ["Siaya/Alego Usonga", "Gem Wagai", "Gem Yala", "Ugenya", "Ugunja", "Bondo", "Rarieda"],
+  "Kisumu": ["Kisumu Central", "Kisumu East", "Kisumu West", "Muhoroni", "Nyakach", "Nyando", "Seme"],
+  "Homa Bay": ["Homabay Town", "Kabondo", "Karachwonyo", "Kasipul", "Mbita", "Ndhiwa", "Rangwe", "Suba"],
+  "Migori": ["Rongo", "Awendo", "Suna East", "Suna West", "Uriri", "Nyatike", "Kuria East", "Kuria West", "Ntimau", "Mabera"],
+  "Kisii": ["Kitutu Chache North", "Kitutu Chache", "Nyaribari Masaba", "Nyaribari Chache", "Bomachoge Borabu", "Bomachoge Chache", "Bobasi", "South Mugirango", "Bonchari"],
+  "Nyamira": ["Nyamira North", "Nyamira South", "Borabu", "Masaba North", "Manga"],
+  "Nairobi": ["Westlands", "Dagoretti North", "Dagoretti South", "Langata", "Kibra", "Roysambu", "Kasarani", "Ruaraka", "Embakasi South", "Embakasi North", "Embakasi Central", "Embakasi East", "Embakasi West", "Makadara", "Kamukunji", "Starehe", "Mathare"]
+};
+
+const ETHNIC_GROUPS = [
+  "Kikuyu", "Luhya", "Kalenjin", "Luo", "Kamba", "Somali", "Kisii", "Mijikenda",
+  "Meru", "Maasai", "Turkana", "Teso", "Embu", "Taita", "Samburu", "Kuria",
+  "Borana", "Tharaka", "Mbeere", "Orma", "Suba", "Gabra", "Pokomo", "Rendile",
+  "Bajuni", "Kenyan Arabs", "Swahili", "Kenyan Asians", "Burji", "Njemps",
+  "Sakuye", "Taveta", "Dorobo", "Walwana", "Nubi", "Aweer", "Dasenach",
+  "Makonde", "Wayyu", "Kenyan Europeans", "Konso", "Yaaku", "Ogiek", "Bukusu",
+  "Maragoli", "Maragulu", "Munyyola", "Digo", "Chonyi", "Duruma", "Giriama",
+  "Rabai", "Kambe", "Jibana", "Kauma", "Ribe", "Dahalo", "Boni", "El Molo",
+  "Kipsigis", "Nandi", "Keiyo", "Marakwet", "Tugen", "Kaplel", "Terik", "Sabaot",
+  "Cherangany", "Arror", "Endorois", "Sengwer", "Omo", "Watende", "Malakote",
+  "Wardei", "Ajuran", "Garre", "Ogaden", "Wata", "Lembus", "Konso", "Galjeel",
+  "Sanye", "Murye", "Rendille", "Borama"
 ];
 
 function validateEmail(email) {
@@ -58,6 +124,38 @@ function getPasswordStrengthColor(strength) {
   return C.success;
 }
 
+function Toast({ message, type, onClose }) {
+  useEffect(() => {
+    const timer = setTimeout(onClose, 4000);
+    return () => clearTimeout(timer);
+  }, [onClose]);
+
+  return (
+    <div style={{
+      position: 'fixed',
+      top: 20,
+      left: 20,
+      background: type === 'success' ? '#38a169' : '#e53e3e',
+      color: '#fff',
+      padding: '14px 20px',
+      borderRadius: 10,
+      boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
+      zIndex: 10000,
+      display: 'flex',
+      alignItems: 'center',
+      gap: 12,
+      fontSize: 14,
+      fontWeight: 500,
+      animation: 'fadeUp 0.3s ease both',
+      maxWidth: 400
+    }}>
+      <span style={{ fontSize: 18 }}>{type === 'success' ? '✓' : '✕'}</span>
+      <span style={{ flex: 1 }}>{message}</span>
+      <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer', fontSize: 18, padding: 0, opacity: 0.7 }}>×</button>
+    </div>
+  );
+}
+
 function ForgotPasswordModal({ onClose }) {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -85,7 +183,6 @@ function ForgotPasswordModal({ onClose }) {
       const isJson = contentType.includes('application/json');
 
       if (!isJson) {
-        const text = await res.text();
         throw new Error('Server error. Please check that the backend is running on port 5000.');
       }
 
@@ -245,6 +342,7 @@ export default function AuthPage({ mode }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
+  const [toast, setToast] = useState(null);
   const [emailFocused, setEmailFocused] = useState(false);
   const [emailValid, setEmailValid] = useState(null);
 
@@ -256,8 +354,12 @@ export default function AuthPage({ mode }) {
     idNo: '',
     phone: '',
     county: '',
+    subCounty: '',
+    ethnicGroup: '',
     gender: ''
   });
+
+  const [showPassword, setShowPassword] = useState(false);
 
   const passwordReqs = checkPasswordRequirements(form.password);
   const allPasswordReqsMet = Object.values(passwordReqs).every(Boolean);
@@ -308,7 +410,20 @@ export default function AuthPage({ mode }) {
         await login(form.email, form.password);
       } else {
         await register(form);
-        setSuccess('Account created successfully! You can now apply for jobs.');
+        setToast('Account created successfully! You can now sign in.');
+        setForm({
+          email: form.email,
+          password: '',
+          firstName: '',
+          surname: '',
+          idNo: '',
+          phone: '',
+          county: '',
+          subCounty: '',
+          ethnicGroup: '',
+          gender: ''
+        });
+        setTimeout(() => setView('login'), 2500);
       }
     } catch (err) {
       setError(err.message);
@@ -352,6 +467,7 @@ export default function AuthPage({ mode }) {
 
   return (
     <>
+      {toast && <Toast message={toast} type="success" onClose={() => setToast(null)} />}
       {showForgotPassword && (
         <ForgotPasswordModal onClose={() => setShowForgotPassword(false)} />
       )}
@@ -395,7 +511,7 @@ export default function AuthPage({ mode }) {
             <img
               src={dhaLogo}
               alt="DHA"
-              style={{ height: 70, marginBottom: '1rem', objectFit: 'contain' }}
+              style={{ height: 70, marginBottom: '1rem', marginLeft: 'auto', marginRight: 'auto', display: 'block', objectFit: 'contain' }}
             />
             <div style={{
               background: C.navy,
@@ -406,7 +522,8 @@ export default function AuthPage({ mode }) {
               borderRadius: 20,
               display: 'inline-block',
               letterSpacing: '1px',
-              marginBottom: '1rem'
+              marginBottom: '1rem',
+              textAlign: 'center'
             }}>
               REPUBLIC OF KENYA
             </div>
@@ -495,10 +612,33 @@ export default function AuthPage({ mode }) {
                   <select
                     style={inputWithIconStyle()}
                     value={form.county}
-                    onChange={e => setForm({ ...form, county: e.target.value })}
+                    onChange={e => setForm({ ...form, county: e.target.value, subCounty: '' })}
                   >
                     <option value="">Select County</option>
                     {COUNTIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <div style={iconInputStyle}>
+                  <FaMapMarkerAlt style={iconStyle()} />
+                  <select
+                    style={inputWithIconStyle()}
+                    value={form.subCounty}
+                    onChange={e => setForm({ ...form, subCounty: e.target.value })}
+                    disabled={!form.county}
+                  >
+                    <option value="">Select Sub-County</option>
+                    {form.county && SUBCOUNTIES[form.county]?.map(sc => <option key={sc} value={sc}>{sc}</option>)}
+                  </select>
+                </div>
+                <div style={iconInputStyle}>
+                  <FaUser style={iconStyle()} />
+                  <select
+                    style={inputWithIconStyle()}
+                    value={form.ethnicGroup}
+                    onChange={e => setForm({ ...form, ethnicGroup: e.target.value })}
+                  >
+                    <option value="">Select Ethnic Group</option>
+                    {ETHNIC_GROUPS.map(eg => <option key={eg} value={eg}>{eg}</option>)}
                   </select>
                 </div>
                 <div style={iconInputStyle}>
@@ -537,16 +677,38 @@ export default function AuthPage({ mode }) {
               )}
             </div>
 
-            <div style={iconInputStyle}>
-              <FaLock style={iconStyle()} />
-              <input
-                style={inputWithIconStyle()}
-                type="password"
-                placeholder="Password *"
-                value={form.password}
-                onChange={e => setForm({ ...form, password: e.target.value })}
-                required
-              />
+            <div style={{ position: 'relative' }}>
+              <div style={iconInputStyle}>
+                <FaLock style={iconStyle()} />
+                <input
+                  style={{ ...inputWithIconStyle(), paddingRight: 45 }}
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Password *"
+                  value={form.password}
+                  onChange={e => setForm({ ...form, password: e.target.value })}
+                  required
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                style={{
+                  position: 'absolute',
+                  right: 14,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  color: C.gray,
+                  padding: 4,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                {showPassword ? <MdVisibilityOff size={18} /> : <MdVisibility size={18} />}
+              </button>
             </div>
 
             {view === 'register' && form.password && (
@@ -657,7 +819,7 @@ export default function AuthPage({ mode }) {
             fontSize: 11,
             color: C.gray
           }}>
-            <p style={{ marginBottom: 4 }}>© 2025 Digital Health Agency, Kenya</p>
+            <p style={{ marginBottom: 4 }}>© 2026 Digital Health Agency, Kenya</p>
             <p>Applications are free of charge</p>
           </div>
         </div>
