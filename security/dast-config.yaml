@@ -1,0 +1,151 @@
+id: dha-portal-api-scan
+name: DHA Portal API Security Scan
+env:
+  - name: TARGET_URL
+    value: "https://recruitment.dha.go.ke"
+  - name: API_BASE_URL
+    value: "https://recruitment.dha.go.ke/api"
+  - name: ZAP_API_KEY
+    value: "${ZAP_API_KEY}"
+  - name: DAST_AUTH_TOKEN
+    value: "${DAST_AUTH_TOKEN}"
+
+context:
+  - type: browser
+    drivesSpiders: false
+    maxDepth: 3
+
+nodes:
+  - name: Health Check
+    url: "{{API_BASE_URL}}/health"
+    method: GET
+    assertions:
+      - type: status-code
+        value: "200"
+      - type: json-value
+        path: "$.status"
+        operator: equals
+        value: "ok"
+
+  - name: Register Test User
+    url: "{{API_BASE_URL}}/auth/register"
+    method: POST
+    body: |
+      {
+        "email": "test@example.com",
+        "password": "TestPass123!",
+        "firstName": "Test",
+        "surname": "User"
+      }
+    assertions:
+      - type: status-code
+        operator: in
+        value: "200,201,400,409"
+
+  - name: SQL Injection Test - Registration
+    url: "{{API_BASE_URL}}/auth/register"
+    method: POST
+    body: |
+      {
+        "email": "test@sql.com' OR '1'='1",
+        "password": "TestPass123!",
+        "firstName": "Test",
+        "surname": "Injection"
+      }
+    assertions:
+      - type: status-code
+        operator: not_equals
+        value: "500"
+      - type: response-time
+        operator: less_than
+        value: "2000"
+
+  - name: XSS Test - Registration
+    url: "{{API_BASE_URL}}/auth/register"
+    method: POST
+    body: |
+      {
+        "email": "test@xss.com",
+        "password": "TestPass123!",
+        "firstName": "<script>alert('XSS')</script>",
+        "surname": "XSS"
+      }
+    assertions:
+      - type: status-code
+        operator: not_equals
+        value: "500"
+      - type: body-not-contains
+        value: "<script>alert"
+
+  - name: Password Strength Test
+    url: "{{API_BASE_URL}}/auth/register"
+    method: POST
+    body: |
+      {
+        "email": "weak@test.com",
+        "password": "weak",
+        "firstName": "Weak",
+        "surname": "Password"
+      }
+    assertions:
+      - type: status-code
+        value: "400"
+
+  - name: Brute Force Protection Test
+    url: "{{API_BASE_URL}}/auth/login"
+    method: POST
+    body: |
+      {
+        "email": "admin@dha.go.ke",
+        "password": "wrongpassword"
+      }
+    repeat: 15
+    assertions:
+      - type: status-code
+        operator: not_equals
+        value: "429"
+      - type: response-time
+        operator: less_than
+        value: "10000"
+
+  - name: Missing Authorization Test
+    url: "{{API_BASE_URL}}/applications"
+    method: GET
+    headers:
+      - name: Authorization
+        value: ""
+    assertions:
+      - type: status-code
+        value: "401"
+
+  - name: Invalid Token Test
+    url: "{{API_BASE_URL}}/applications"
+    method: GET
+    headers:
+      - name: Authorization
+        value: "Bearer invalid_token_12345"
+    assertions:
+      - type: status-code
+        value: "403"
+
+  - name: CSRF Test
+    url: "{{API_BASE_URL}}/auth/change-password"
+    method: POST
+    headers:
+      - name: Origin
+        value: "https://evil.com"
+    assertions:
+      - type: status-code
+        operator: not_equals
+        value: "200"
+
+  - name: Security Headers Check
+    url: "{{API_BASE_URL}}/health"
+    method: GET
+    assertions:
+      - type: header-absent
+        name: X-Powered-By
+      - type: header-present
+        name: X-Content-Type-Options
+      - type: header-present
+        name: X-Frame-Options

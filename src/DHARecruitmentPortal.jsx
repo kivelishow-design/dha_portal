@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { FaUpload, FaFilePdf, FaTimes, FaUserGraduate, FaBriefcase, FaMedal, FaIdCard, FaFileAlt } from "react-icons/fa";
+import { FaUpload, FaFilePdf, FaTimes, FaFileAlt } from "react-icons/fa";
 import dhaLogo from "./dha-logo.png";
 
 const C = {
@@ -31,7 +31,7 @@ const JOBS = [
     id: 1,
     title: "Project County Support Officer",
     department: "Digital Health Systems Support",
-    ref: "DHA/DPS/022/2026",
+    ref: "DHA/DPS/022",
     grade: "DUH 6",
     level: "mid",
     levelLabel: "Mid-Level",
@@ -69,7 +69,7 @@ const JOBS = [
     id: 2,
     title: "Project County Assistant Support Officer",
     department: "Digital Health Systems Support",
-    ref: "DHA/DPS/023/2026",
+    ref: "DHA/DPS/023",
     grade: "DUH 7",
     level: "entry",
     levelLabel: "Entry-Level",
@@ -184,6 +184,138 @@ const EDUCATION_LEVELS = [
   "Doctorate (PHD)"
 ];
 
+const lblStyle = { fontSize: 12, fontWeight: 600, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6, display: "block" };
+
+function Input({ label, field, type = "text", placeholder, readOnly, required = true, value, onChange, touched, error }) {
+  return (
+    <div>
+      <label style={lblStyle}>
+        {label} {required && <span className="required-star">*</span>}
+      </label>
+      <input
+        className={`form-input ${touched && error ? 'error' : ''}`}
+        type={type}
+        value={value || ""}
+        onChange={e => onChange(field, e.target.value)}
+        placeholder={placeholder}
+        readOnly={readOnly}
+      />
+      {touched && error && <div className="error-text">{label} is required</div>}
+    </div>
+  );
+}
+
+function Select({ label, field, options, required = true, value, onChange, touched, error }) {
+  return (
+    <div>
+      <label style={lblStyle}>
+        {label} {required && <span className="required-star">*</span>}
+      </label>
+      <select
+        className={`form-input ${touched && error ? 'error' : ''}`}
+        value={value || ""}
+        onChange={e => onChange(field, e.target.value)}
+      >
+        <option value="">— Select —</option>
+        {options.map(o => <option key={o} value={o}>{o}</option>)}
+      </select>
+      {touched && error && <div className="error-text">{label} is required</div>}
+    </div>
+  );
+}
+
+function FileUpload({ label, field, multiple = false, required = false, value, onChange, touched, error }) {
+  return (
+    <div>
+      <label style={lblStyle}>
+        {label} {required && <span className="required-star">*</span>}
+        <span style={{ fontSize: 10, color: C.gray, fontWeight: 400, textTransform: 'none', marginLeft: 8 }}>(PDF only, max 5MB)</span>
+      </label>
+      <div 
+        className="upload-zone"
+        onClick={() => document.getElementById(field).click()}
+        style={{ 
+          padding: multiple && value?.length > 0 ? '1rem' : '2rem',
+          borderStyle: 'dashed',
+          borderColor: touched && required && (!value || (Array.isArray(value) && value.length === 0)) ? C.danger : C.grayLight
+        }}
+      >
+        <input
+          id={field}
+          type="file"
+          accept=".pdf"
+          multiple={multiple}
+          onChange={(e) => {
+            const files = Array.from(e.target.files);
+            const validFiles = files.filter(file => file.type === 'application/pdf' && file.size <= 5 * 1024 * 1024);
+            if (multiple) {
+              onChange(field, [...(value || []), ...validFiles]);
+            } else {
+              onChange(field, validFiles[0]);
+            }
+          }}
+          style={{ display: 'none' }}
+        />
+        
+        {multiple ? (
+          value?.length > 0 ? (
+            <div style={{ textAlign: 'left' }}>
+              <p style={{ fontSize: 12, color: C.success, marginBottom: 8, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <FaFilePdf style={{ color: C.success }} /> {value.length} file(s) selected
+              </p>
+              {value.map((file, idx) => (
+                <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', background: C.grayUltra, borderRadius: 6, marginBottom: 6 }}>
+                  <span style={{ fontSize: 12, color: C.navy, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <FaFileAlt style={{ color: C.danger }} /> {file.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); onChange(field, value.filter((_, i) => i !== idx)); }}
+                    style={{ background: C.danger, color: '#fff', border: 'none', padding: '2px 8px', borderRadius: 4, fontSize: 10, cursor: 'pointer' }}
+                  >
+                    <FaTimes style={{ fontSize: 10 }} />
+                  </button>
+                </div>
+              ))}
+              <p style={{ fontSize: 11, color: C.cyan, marginTop: 8, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>+ Add more files</p>
+            </div>
+          ) : (
+            <>
+              <FaUpload style={{ fontSize: 32, color: C.cyan, marginBottom: 8 }} />
+              <p style={{ fontSize: 13, color: C.navy, marginBottom: 4 }}>Click to upload PDF files</p>
+              <p style={{ fontSize: 11, color: C.gray }}>or drag and drop</p>
+            </>
+          )
+        ) : (
+          value ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: C.grayUltra, borderRadius: 8 }}>
+              <span style={{ fontSize: 13, color: C.navy, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <FaFilePdf style={{ color: C.danger, fontSize: 18 }} /> {value.name}
+              </span>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onChange(field, null); }}
+                style={{ background: C.danger, color: '#fff', border: 'none', padding: '4px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
+              >
+                <FaTimes style={{ fontSize: 10 }} /> Remove
+              </button>
+            </div>
+          ) : (
+            <>
+              <FaUpload style={{ fontSize: 32, color: C.cyan, marginBottom: 8 }} />
+              <p style={{ fontSize: 13, color: C.navy, marginBottom: 4 }}>Click to upload PDF file</p>
+              <p style={{ fontSize: 11, color: C.gray }}>or drag and drop</p>
+            </>
+          )
+        )}
+      </div>
+      {touched && required && (!value || (Array.isArray(value) && value.length === 0)) && (
+        <div className="error-text">{label} is required</div>
+      )}
+    </div>
+  );
+}
+
 const globalCSS = `
   @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -281,7 +413,7 @@ function FaviconInjector() {
   return null;
 }
 
-function HeroSection({ jobCount, onBackToDashboard }) {
+function HeroSection({ jobCount }) {
   return (
     <div style={{ background: C.navy, position: "relative", overflow: "hidden", paddingBottom: "3rem" }}>
       <div style={{
@@ -311,18 +443,10 @@ function HeroSection({ jobCount, onBackToDashboard }) {
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "1.5rem" }}>
-          {onBackToDashboard && (
-            <button onClick={onBackToDashboard} style={{
-              background: "transparent", color: C.cyan, border: `1px solid ${C.cyan}`, fontSize: 13,
-              padding: "8px 16px", borderRadius: 6, cursor: "pointer", fontWeight: 500
-            }}>
-              ← My Dashboard
-            </button>
-          )}
           {["About DHA", "Contact"].map(l => (
-            <a key={l} href="#" style={{ color: "rgba(255,255,255,0.6)", fontSize: 14, textDecoration: "none" }}
+            <span key={l} style={{ color: "rgba(255,255,255,0.6)", fontSize: 14, cursor: "pointer" }}
               onMouseEnter={e => e.target.style.color = C.cyan}
-              onMouseLeave={e => e.target.style.color = "rgba(255,255,255,0.6)"}>{l}</a>
+              onMouseLeave={e => e.target.style.color = "rgba(255,255,255,0.6)"}>{l}</span>
           ))}
           <div style={{ background: C.cyan, color: "#fff", fontSize: 11, fontWeight: 700, padding: "5px 14px", borderRadius: 20, letterSpacing: "0.5px" }}>
             DHA CAREER PORTAL
@@ -543,7 +667,7 @@ function WorkExperienceEntry({ exp, idx, onUpdate, onRemove, canRemove }) {
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 12 }}>
         <div>
-          <label style={lblStyle}>Organisation/Company <span className="required-star">*</span></label>
+          <label style={lblStyle}>Organisation <span className="required-star">*</span></label>
           <input
             className={`form-input ${touched.organisation && !exp.organisation ? 'error' : ''}`}
             placeholder="e.g. Ministry of Health"
@@ -555,7 +679,7 @@ function WorkExperienceEntry({ exp, idx, onUpdate, onRemove, canRemove }) {
         </div>
 
         <div>
-          <label style={lblStyle}>Position/Title <span className="required-star">*</span></label>
+          <label style={lblStyle}>Job Title <span className="required-star">*</span></label>
           <input
             className={`form-input ${touched.position && !exp.position ? 'error' : ''}`}
             placeholder="e.g. IT Support Officer"
@@ -563,11 +687,11 @@ function WorkExperienceEntry({ exp, idx, onUpdate, onRemove, canRemove }) {
             onChange={e => onUpdate("position", e.target.value)}
             onBlur={() => setTouched(t => ({ ...t, position: true }))}
           />
-          {touched.position && !exp.position && <div className="error-text">Position is required</div>}
+          {touched.position && !exp.position && <div className="error-text">Job title is required</div>}
         </div>
 
         <div>
-          <label style={lblStyle}>From (Year) <span className="required-star">*</span></label>
+          <label style={lblStyle}>From Year <span className="required-star">*</span></label>
           <input
             className={`form-input ${touched.yearsFrom && !exp.yearsFrom ? 'error' : ''}`}
             type="number"
@@ -580,11 +704,11 @@ function WorkExperienceEntry({ exp, idx, onUpdate, onRemove, canRemove }) {
         </div>
 
         <div>
-          <label style={lblStyle}>To (Year) <span className="required-star">*</span></label>
+          <label style={lblStyle}>To Year <span className="required-star">*</span></label>
           <input
             className={`form-input ${touched.yearsTo && !exp.yearsTo ? 'error' : ''}`}
             type="number"
-            placeholder="e.g. 2023 or Current"
+            placeholder="e.g. 2023"
             value={exp.yearsTo || ""}
             onChange={e => onUpdate("yearsTo", e.target.value)}
             onBlur={() => setTouched(t => ({ ...t, yearsTo: true }))}
@@ -627,14 +751,8 @@ function ApplyForm({ job }) {
   const [loading, setLoading] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [error, setError] = useState("");
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
 
   const generateRef = () => `DHA/${job.ref.split('/')[1]}/${Date.now().toString().slice(-6)}`;
-
-  const setField = (key, value) => {
-    setForm(f => ({ ...f, [key]: value }));
-    setTouched(t => ({ ...t, [key]: true }));
-  };
 
   const isEducationComplete = (edu) => {
     const needsFieldOfStudy = ["Bachelors Degree", "Masters Degree", "Doctorate (PHD)"].includes(edu.level);
@@ -767,13 +885,6 @@ function ApplyForm({ job }) {
 
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        setError("Please log in to submit application");
-        setLoading(false);
-        return;
-      }
-
       const submitData = {
         ...form,
         referenceNumber: generateRef()
@@ -782,8 +893,7 @@ function ApplyForm({ job }) {
       const res = await fetch('/api/applications', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({
           jobId: job.id,
@@ -804,133 +914,31 @@ function ApplyForm({ job }) {
     }
   };
 
-  const lblStyle = { fontSize: 12, fontWeight: 600, color: C.textMuted, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6, display: "block" };
-
-  const handleFileChange = (field, e) => {
-    const files = Array.from(e.target.files);
-    const validFiles = files.filter(file => {
-      if (file.type !== 'application/pdf') {
-        setError(`Only PDF files are allowed. ${file.name} is not a PDF.`);
-        return false;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        setError(`File too large. ${file.name} exceeds 5MB limit.`);
-        return false;
-      }
-      return true;
-    });
-    
-    if (validFiles.length > 0) {
-      setError("");
-      if (field === 'professionalCertsFiles') {
-        setForm(f => ({ ...f, [field]: [...(f[field] || []), ...validFiles] }));
-      } else {
-        setForm(f => ({ ...f, [field]: validFiles[0] }));
-      }
-    }
+  const handleFieldChange = (field, value) => {
+    setForm(f => ({ ...f, [field]: value }));
+    setTouched(t => ({ ...t, [field]: true }));
   };
 
-  const removeFile = (field, index) => {
-    if (field === 'professionalCertsFiles') {
-      setForm(f => ({ ...f, [field]: f[field].filter((_, i) => i !== index) }));
-    } else {
-      setForm(f => ({ ...f, [field]: null }));
+  const handleFileChange = (field, file) => {
+    if (file) {
+      if (file.type && file.type !== 'application/pdf') {
+        setError('Only PDF files are allowed');
+        return;
+      }
+      if (file.size && file.size > 5 * 1024 * 1024) {
+        setError('File too large. Maximum size is 5MB');
+        return;
+      }
     }
+    setError("");
+    setForm(f => ({ ...f, [field]: file }));
+    setTouched(t => ({ ...t, [field]: true }));
   };
-
-  const FileUpload = ({ label, field, multiple = false, required = false }) => (
-    <div>
-      <label style={lblStyle}>
-        {label} {required && <span className="required-star">*</span>}
-        <span style={{ fontSize: 10, color: C.gray, fontWeight: 400, textTransform: 'none', marginLeft: 8 }}>(PDF only, max 5MB)</span>
-      </label>
-      <div 
-        className="upload-zone"
-        onClick={() => document.getElementById(field).click()}
-        style={{ 
-          padding: multiple && form[field]?.length > 0 ? '1rem' : '2rem',
-          borderStyle: 'dashed',
-          borderColor: touched[field] && required && (!form[field] || (Array.isArray(form[field]) && form[field].length === 0)) ? C.danger : C.grayLight
-        }}
-      >
-        <input
-          id={field}
-          type="file"
-          accept=".pdf"
-          multiple={multiple}
-          onChange={(e) => handleFileChange(field, e)}
-          style={{ display: 'none' }}
-        />
-        
-        {multiple ? (
-          form[field]?.length > 0 ? (
-            <div style={{ textAlign: 'left' }}>
-              <p style={{ fontSize: 12, color: C.success, marginBottom: 8, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <FaFilePdf style={{ color: C.success }} /> {form[field].length} file(s) selected
-              </p>
-              {form[field].map((file, idx) => (
-                <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', background: C.grayUltra, borderRadius: 6, marginBottom: 6 }}>
-                  <span style={{ fontSize: 12, color: C.navy, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <FaFileAlt style={{ color: C.danger }} /> {file.name}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); removeFile(field, idx); }}
-                    style={{ background: C.danger, color: '#fff', border: 'none', padding: '2px 8px', borderRadius: 4, fontSize: 10, cursor: 'pointer' }}
-                  >
-                    <FaTimes style={{ fontSize: 10 }} />
-                  </button>
-                </div>
-              ))}
-              <p style={{ fontSize: 11, color: C.cyan, marginTop: 8, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>+ Add more files</p>
-            </div>
-          ) : (
-            <>
-              <FaUpload style={{ fontSize: 32, color: C.cyan, marginBottom: 8 }} />
-              <p style={{ fontSize: 13, color: C.navy, marginBottom: 4 }}>Click to upload PDF files</p>
-              <p style={{ fontSize: 11, color: C.gray }}>or drag and drop</p>
-            </>
-          )
-        ) : (
-          form[field] ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: C.grayUltra, borderRadius: 8 }}>
-              <span style={{ fontSize: 13, color: C.navy, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <FaFilePdf style={{ color: C.danger, fontSize: 18 }} /> {form[field].name}
-              </span>
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); removeFile(field); }}
-                style={{ background: C.danger, color: '#fff', border: 'none', padding: '4px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
-              >
-                <FaTimes style={{ fontSize: 10 }} /> Remove
-              </button>
-            </div>
-          ) : (
-            <>
-              <FaUpload style={{ fontSize: 32, color: C.cyan, marginBottom: 8 }} />
-              <p style={{ fontSize: 13, color: C.navy, marginBottom: 4 }}>Click to upload PDF file</p>
-              <p style={{ fontSize: 11, color: C.gray }}>or drag and drop</p>
-            </>
-          )
-        )}
-      </div>
-      {touched[field] && required && (!form[field] || (Array.isArray(form[field]) && form[field].length === 0)) && (
-        <div className="error-text">{label} is required</div>
-      )}
-    </div>
-  );
 
   const handleSaveDraft = async () => {
     setSavingDraft(true);
     setError("");
     try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        setError("Please log in to save draft");
-        setSavingDraft(false);
-        return;
-      }
-
       const draftData = {
         jobId: job.id,
         jobTitle: job.title,
@@ -948,57 +956,6 @@ function ApplyForm({ job }) {
       setSavingDraft(false);
     }
   };
-
-  const Input = ({ label, field, type = "text", placeholder, readOnly, required = true }) => (
-    <div>
-      <label style={lblStyle}>
-        {label} {required && <span className="required-star">*</span>}
-      </label>
-      <input
-        className={`form-input ${touched[field] && !form[field] ? 'error' : ''}`}
-        type={type}
-        value={form[field] || ""}
-        onChange={e => setField(field, e.target.value)}
-        placeholder={placeholder}
-        readOnly={readOnly}
-      />
-      {touched[field] && !form[field] && <div className="error-text">{label} is required</div>}
-    </div>
-  );
-
-  const Select = ({ label, field, options, required = true }) => (
-    <div>
-      <label style={lblStyle}>
-        {label} {required && <span className="required-star">*</span>}
-      </label>
-      <select
-        className={`form-input ${touched[field] && !form[field] ? 'error' : ''}`}
-        value={form[field] || ""}
-        onChange={e => setField(field, e.target.value)}
-      >
-        <option value="">— Select —</option>
-        {options.map(o => <option key={o} value={o}>{o}</option>)}
-      </select>
-      {touched[field] && !form[field] && <div className="error-text">{label} is required</div>}
-    </div>
-  );
-
-  const TextArea = ({ label, field, placeholder, required = true }) => (
-    <div>
-      <label style={lblStyle}>
-        {label} {required && <span className="required-star">*</span>}
-      </label>
-      <textarea
-        className={`form-input ${touched[field] && !form[field] ? 'error' : ''}`}
-        rows={4}
-        placeholder={placeholder}
-        value={form[field] || ""}
-        onChange={e => setField(field, e.target.value)}
-        style={{ resize: "vertical" }}
-      />
-      {touched[field] && !form[field] && <div className="error-text">{label} is required</div>}
-    </div>
-  );
 
   if (submitted) return (
     <div style={{
@@ -1174,31 +1131,35 @@ function ApplyForm({ job }) {
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
         <div style={{ gridColumn: "1 / -1" }}><div className="section-divider">Personal Information</div></div>
-        <Input label="First Name" field="firstName" placeholder="e.g. Amina" />
-        <Input label="Other Name" field="otherName" placeholder="e.g. Wanjiku" />
-        <Input label="Surname" field="surname" placeholder="e.g. Kamau" />
-        <Input label="National Identity Number" field="idNo" placeholder="Enter your ID number" />
-        <Input label="Age" field="age" type="number" placeholder="e.g. 28" />
-        <Select label="Gender" field="gender" options={["Male", "Female"]} />
-        <Select label="Ethnic Group" field="ethnicGroup" options={ETHNIC_GROUPS} />
-        <Select label="Home County" field="homeCounty" options={COUNTIES} />
-        <Select label="Sub-County" field="subCounty" options={form.homeCounty ? (SUBCOUNTIES[form.homeCounty] || ["Select a county first"]) : ["Select a county first"]} />
-        <Select label="Disability Status" field="disabilityStatus" options={["No", "Yes"]} />
+        <Input label="First Name" field="firstName" placeholder="e.g. Amina" value={form.firstName} onChange={handleFieldChange} touched={touched.firstName} error={!form.firstName} />
+        <Input label="Other Name" field="otherName" placeholder="e.g. Wanjiku" value={form.otherName} onChange={handleFieldChange} touched={touched.otherName} error={!form.otherName} />
+        <Input label="Surname" field="surname" placeholder="e.g. Kamau" value={form.surname} onChange={handleFieldChange} touched={touched.surname} error={!form.surname} />
+        <Input label="National Identity Number" field="idNo" placeholder="Enter your ID number" value={form.idNo} onChange={handleFieldChange} touched={touched.idNo} error={!form.idNo} />
+        <Input label="Age" field="age" type="number" placeholder="e.g. 28" value={form.age} onChange={handleFieldChange} touched={touched.age} error={!form.age} />
+        <Select label="Gender" field="gender" options={["Male", "Female"]} value={form.gender} onChange={handleFieldChange} touched={touched.gender} error={!form.gender} />
+        <Select label="Ethnic Group" field="ethnicGroup" options={ETHNIC_GROUPS} value={form.ethnicGroup} onChange={handleFieldChange} touched={touched.ethnicGroup} error={!form.ethnicGroup} />
+        <Select label="Home County" field="homeCounty" options={COUNTIES} value={form.homeCounty} onChange={handleFieldChange} touched={touched.homeCounty} error={!form.homeCounty} />
+        <Select label="Sub-County" field="subCounty" options={form.homeCounty ? (SUBCOUNTIES[form.homeCounty] || ["Select a county first"]) : ["Select a county first"]} value={form.subCounty} onChange={handleFieldChange} touched={touched.subCounty} error={!form.subCounty} />
+        <Select label="Disability Status" field="disabilityStatus" options={["No", "Yes"]} value={form.disabilityStatus} onChange={handleFieldChange} touched={touched.disabilityStatus} error={!form.disabilityStatus} />
         {form.disabilityStatus === "Yes" && (
           <div style={{ gridColumn: "1 / -1" }}>
             <FileUpload
               label="Disability Registration Certificate / NCPWD Registration Certificate"
               field="disabilityCertificateFile"
               required={true}
+              value={form.disabilityCertificateFile}
+              onChange={handleFileChange}
+              touched={touched.disabilityCertificateFile}
+              error={!form.disabilityCertificateFile}
             />
           </div>
         )}
-        <Input label="Email Address" field="email" type="email" placeholder="you@example.com" />
-        <Input label="Phone Number" field="phone" type="tel" placeholder="+254 xxx xxx xxx" />
+        <Input label="Email Address" field="email" type="email" placeholder="you@example.com" value={form.email} onChange={handleFieldChange} touched={touched.email} error={!form.email} />
+        <Input label="Phone Number" field="phone" type="tel" placeholder="+254 xxx xxx xxx" value={form.phone} onChange={handleFieldChange} touched={touched.phone} error={!form.phone} />
 
         <div style={{ gridColumn: "1 / -1" }}><div className="section-divider">Vacancy Information</div></div>
-        <Input label="Vacancy Number" field="vacancyNumber" readOnly />
-        <Input label="Job Group" field="jobGroup" readOnly />
+        <Input label="Vacancy Number" field="vacancyNumber" readOnly value={form.vacancyNumber} onChange={handleFieldChange} touched={touched.vacancyNumber} error={!form.vacancyNumber} />
+        <Input label="Job Group" field="jobGroup" readOnly value={form.jobGroup} onChange={handleFieldChange} touched={touched.jobGroup} error={!form.jobGroup} />
 
         <div style={{ gridColumn: "1 / -1" }}><div className="section-divider">Education Background - All academic qualifications</div></div>
         {form.educationBackground.map((edu, idx) => (
@@ -1361,11 +1322,19 @@ function ApplyForm({ job }) {
           label="CV / Resume"
           field="cvFile"
           required={true}
+          value={form.cvFile}
+          onChange={handleFileChange}
+          touched={touched.cvFile}
+          error={!form.cvFile}
         />
         <FileUpload
           label="National ID / Passport"
           field="idFile"
           required={true}
+          value={form.idFile}
+          onChange={handleFileChange}
+          touched={touched.idFile}
+          error={!form.idFile}
         />
 
         <div style={{ gridColumn: "1 / -1" }}><div className="section-divider">Cover Letter</div></div>
@@ -1377,6 +1346,10 @@ function ApplyForm({ job }) {
             label="Upload Cover Letter"
             field="coverLetterFile"
             required={true}
+            value={form.coverLetterFile}
+            onChange={handleFileChange}
+            touched={touched.coverLetterFile}
+            error={!form.coverLetterFile}
           />
         </div>
       </div>
@@ -1503,7 +1476,7 @@ function DetailPanel({ job }) {
   );
 }
 
-export default function DHARecruitmentPortal({ onBackToDashboard }) {
+export default function DHARecruitmentPortal() {
   const [activeId, setActiveId] = useState(null);
   const [search, setSearch] = useState("");
 
@@ -1525,7 +1498,7 @@ export default function DHARecruitmentPortal({ onBackToDashboard }) {
     <>
       <FaviconInjector />
       <div style={{ minHeight: "100vh", background: C.offWhite, display: "flex", flexDirection: "column" }}>
-        <HeroSection jobCount={JOBS.length} onBackToDashboard={onBackToDashboard} />
+        <HeroSection jobCount={JOBS.length} />
 
         <div style={{ display: "grid", gridTemplateColumns: "360px 1fr", flex: 1, minHeight: "calc(100vh - 500px)" }}>
           <div style={{ background: "#fff", borderRight: `1px solid ${C.grayLight}`, display: "flex", flexDirection: "column" }}>

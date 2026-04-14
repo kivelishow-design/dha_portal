@@ -1,0 +1,76 @@
+rules:
+  - id: express-hardcoded-secret
+    patterns:
+      - pattern: |
+          jwt.sign(..., "...", ...)
+    message: Hardcoded JWT secret detected. Use environment variable.
+    severity: ERROR
+
+  - id: express-hardcoded-password
+    patterns:
+      - pattern: |
+          password: '...'
+      - pattern: |
+          password: "..."
+    message: Hardcoded password detected. Use environment variable.
+    severity: ERROR
+
+  - id: express-sql-injection
+    patterns:
+      - pattern: |
+          query($1, $2)
+      - pattern: |
+          query(..., req.params.$3)
+    message: Potential SQL injection. Use parameterized queries.
+    severity: ERROR
+
+  - id: express-xss-vulnerability
+    patterns:
+      - pattern: |
+          res.send(req.params.$1)
+      - pattern: |
+          res.send(req.query.$1)
+    message: Potential XSS vulnerability. Sanitize user input.
+    severity: WARNING
+
+  - id: express-missing-helmet
+    patterns:
+      - pattern: |
+          require('helmet')
+    message: Ensure helmet middleware is properly configured.
+    severity: WARNING
+
+  - id: express-missing-rate-limit
+    patterns:
+      - pattern: |
+          require('express-rate-limit')
+    message: Ensure rate limiting is applied to sensitive endpoints.
+    severity: WARNING
+
+  - id: express-insecure-randomness
+    patterns:
+      - pattern: |
+          Math.random()
+    message: Math.random() is not cryptographically secure. Use crypto.randomBytes() or crypto.randomUUID().
+    severity: WARNING
+
+  - id: express-eval-usage
+    patterns:
+      - pattern: |
+          eval($1)
+    message: eval() is dangerous and can lead to code injection.
+    severity: ERROR
+
+  - id: express-hardcoded-db-credentials
+    patterns:
+      - pattern: |
+          process.env.$1 = "..."
+    message: Hardcoded database credentials detected. Use .env file.
+    severity: ERROR
+
+  - id: express-missing-input-validation
+    patterns:
+      - pattern: |
+          $1(req.body.$2)
+    message: Ensure all user input is validated before processing.
+    severity: WARNING

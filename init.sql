@@ -29,9 +29,24 @@ CREATE TABLE IF NOT EXISTS applications (
     referencenumber VARCHAR(100),
     status TEXT DEFAULT 'submitted',
     submittedat TEXT DEFAULT '',
-    updatedat TEXT DEFAULT ''
+    updatedat TEXT DEFAULT '',
+    confirmation_email_sent_at TEXT,
+    email_error TEXT,
+    retry_count INTEGER DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS email_logs (
+    id SERIAL PRIMARY KEY,
+    application_id TEXT,
+    email_type TEXT,
+    recipient TEXT,
+    status TEXT,
+    error_message TEXT,
+    sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_applications_userid ON applications(userid);
 CREATE INDEX IF NOT EXISTS idx_applications_jobid ON applications(jobid);
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users(LOWER(email));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_applications_user_job ON applications(userid, jobid);
