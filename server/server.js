@@ -4,8 +4,6 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const db = require('./db');
-const { sendGraphEmailWithRetry } = require('./services/graphEmailService');
-const { validateGraphCredentials } = require('./config/graphAuth');
 const {
   sanitizeInput,
   sanitizeEmail,
@@ -81,12 +79,9 @@ app.get('/api/health', async (req, res) => {
   try {
     await db.query('SELECT 1');
 
-    const graphConfigured = await validateGraphCredentials();
-
     res.json({
       status: 'ok',
       storage: 'postgresql',
-      email: graphConfigured ? 'graph_api' : 'not_configured',
       timestamp: new Date().toISOString(),
       version: process.env.npm_package_version || '1.0.0',
     });
@@ -171,16 +166,6 @@ app.post('/api/auth/register', authLimiter, async (req, res) => {
 
     const newUser = result.rows[0];
     const token = generateToken({ id: userId, email: newUser.email });
-
-    try {
-      await sendGraphEmailWithRetry(
-        newUser.email,
-        'registration',
-        { name: `${sanitizedFirstName} ${sanitizedSurname}` }
-      );
-    } catch (emailError) {
-      console.error('Registration email failed:', emailError.message);
-    }
 
     res.status(201).json({
       message: 'Registration successful',
@@ -343,16 +328,6 @@ app.post('/api/auth/forgot-password', passwordResetLimiter, async (req, res) => 
         'UPDATE users SET temp_password = $1, temp_password_expires_at = $2, must_change_password = TRUE WHERE id = $3',
         [hashedTempPassword, expiresAt, user.id]
       );
-
-      try {
-        await sendGraphEmailWithRetry(
-          user.email,
-          'passwordReset',
-          { name: user.firstname || 'User', tempPassword }
-        );
-      } catch (emailError) {
-        console.error('Password reset email failed:', emailError.message);
-      }
     }
 
     res.status(200).json({
@@ -518,29 +493,8 @@ app.post('/api/applications', authenticateToken, applicationLimiter, async (req,
 
     await client.query('COMMIT');
 
-    const userResult = await db.query('SELECT email, firstname, surname FROM users WHERE id = $1', [req.user.id]);
-    const user = userResult.rows[0];
-
-    if (user?.email) {
-      try {
-        await sendGraphEmailWithRetry(
-          user.email,
-          'applicationSubmitted',
-          {
-            name: `${user.firstname || ''} ${user.surname || ''}`.trim(),
-            jobTitle,
-            jobRef,
-            referenceNumber,
-            submittedAt: new Date(submittedAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' }),
-          }
-        );
-      } catch (emailError) {
-        console.error('Application confirmation email failed:', emailError.message);
-      }
-    }
-
     res.status(201).json({
-      message: 'Application submitted successfully! Check your email for confirmation.',
+      message: 'Application submitted successfully!',
       applicationId,
       referenceNumber,
       submittedAt,
