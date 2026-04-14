@@ -7,13 +7,36 @@
 
 ---
 
-## STEP 1 — Install Docker (run once on the server)
+## STEP 1 — Install Docker on Ubuntu (run once on the server)
 
 ```bash
+# Update packages
+sudo apt update && sudo apt upgrade -y
+
+# Install dependencies
+sudo apt install -y ca-certificates curl gnupg git
+
+# Add Docker's official GPG key
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+sudo chmod a+r /etc/apt/keyrings/docker.gpg
+
+# Add Docker repo
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
+  https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+# Install Docker
 sudo apt update
-sudo apt install -y docker.io docker-compose-plugin git
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+
+# Enable and start Docker
 sudo systemctl enable docker
 sudo systemctl start docker
+
+# Allow current user to run Docker without sudo
 sudo usermod -aG docker $USER
 newgrp docker
 ```
@@ -88,22 +111,22 @@ http://YOUR_SERVER_IP
 
 ---
 
-## STEP 6 — Open Firewall Ports (if on cloud)
+## STEP 6 — Open Firewall Ports on Ubuntu
 
-### AWS EC2:
-- Go to Security Groups → Inbound Rules
-- Add: Port 80 (HTTP), Port 443 (HTTPS), Port 5000 (optional)
-
-### Google Cloud / Azure:
-- Go to Firewall Rules → Add rule for port 80
-
-### DigitalOcean / VPS:
 ```bash
-sudo ufw allow 80
-sudo ufw allow 443
-sudo ufw allow 22
-sudo ufw enable
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw allow 5000/tcp
+sudo ufw --force enable
+sudo ufw status
 ```
+
+### If on a cloud provider, also open ports in their dashboard:
+- **AWS EC2** → Security Groups → Inbound Rules → Add port 80, 443
+- **Google Cloud** → VPC Network → Firewall → Add rule for port 80
+- **Azure** → Network Security Group → Inbound rules → Add port 80
+- **DigitalOcean** → Networking → Firewalls → Add rule for port 80
 
 ---
 
