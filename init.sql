@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS applications (
     jobtitle TEXT NOT NULL,
     jobref TEXT NOT NULL,
     formdata TEXT NOT NULL DEFAULT '{}',
+    idno TEXT DEFAULT '',
     referencenumber VARCHAR(100),
     status TEXT DEFAULT 'submitted',
     submittedat TEXT DEFAULT '',
@@ -50,3 +51,7 @@ CREATE INDEX IF NOT EXISTS idx_applications_jobid ON applications(jobid);
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower ON users(LOWER(email));
 CREATE UNIQUE INDEX IF NOT EXISTS idx_applications_user_job ON applications(userid, jobid);
+CREATE INDEX IF NOT EXISTS idx_applications_idno ON applications(idno);
+
+-- Prevent same National ID from applying to same job
+CREATE UNIQUE INDEX IF NOT EXISTS idx_applications_idno_job ON applications(idno, jobid);

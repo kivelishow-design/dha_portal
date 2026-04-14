@@ -486,6 +486,23 @@ app.post('/api/applications', authenticateToken, applicationLimiter, async (req,
       });
     }
 
+    const formDataIdNo = sanitizeInput(formData.idNo);
+    if (formDataIdNo) {
+      const existingIdNo = await client.query(
+        'SELECT id, referencenumber FROM applications WHERE idno = $1 AND jobid = $2',
+        [formDataIdNo, jobId]
+      );
+
+      if (existingIdNo.rows.length > 0) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          error: 'This National ID has already been used to apply for this position.',
+          code: 'ID_ALREADY_USED',
+          referenceNumber: existingIdNo.rows[0].referencenumber
+        });
+      }
+    }
+
     const applicationId = uuidv4();
     const submittedAt = new Date().toISOString();
     const refSuffix = applicationId.slice(-6).toUpperCase();
@@ -493,9 +510,9 @@ app.post('/api/applications', authenticateToken, applicationLimiter, async (req,
     const formDataJson = JSON.stringify(formData);
 
     await client.query(
-      `INSERT INTO applications (id, userid, jobid, jobtitle, jobref, formdata, referencenumber, status, submittedat)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [applicationId, req.user.id, jobId, sanitizeInput(jobTitle), sanitizeInput(jobRef), formDataJson, referenceNumber, 'submitted', submittedAt]
+      `INSERT INTO applications (id, userid, jobid, jobtitle, jobref, formdata, idno, referencenumber, status, submittedat)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [applicationId, req.user.id, jobId, sanitizeInput(jobTitle), sanitizeInput(jobRef), formDataJson, formDataIdNo || '', referenceNumber, 'submitted', submittedAt]
     );
 
     await client.query('COMMIT');
