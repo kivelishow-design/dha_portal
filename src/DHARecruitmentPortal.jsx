@@ -828,11 +828,23 @@ function ApplyForm({ job }) {
     }
   };
 
+  const validateIdNo = (value) => {
+    if (!value) return false;
+    const digitsOnly = value.replace(/\D/g, '');
+    return digitsOnly.length >= 7 && digitsOnly.length <= 8;
+  };
+
+  const handleIdNoChange = (field, value) => {
+    const digitsOnly = value.replace(/\D/g, '');
+    setForm(f => ({ ...f, [field]: digitsOnly }));
+    setTouched(t => ({ ...t, [field]: true }));
+  };
+
   const validateForm = () => {
     const required = [
       { field: 'firstName', label: 'First Name' },
       { field: 'surname', label: 'Surname' },
-      { field: 'idNo', label: 'National Identity Number' },
+      { field: 'idNo', label: 'National ID (7-8 digits)' },
       { field: 'age', label: 'Age' },
       { field: 'gender', label: 'Gender' },
       { field: 'ethnicGroup', label: 'Ethnic Group' },
@@ -852,6 +864,23 @@ function ApplyForm({ job }) {
     const hasEducation = form.educationBackground.some(edu => isEducationComplete(edu));
     if (!hasEducation) {
       return 'At least one Education entry is required';
+    }
+
+    if (job.grade === "DUH 7") {
+      const minLevel = form.educationBackground.find(edu => 
+        ["Diploma / Certificate", "Bachelors Degree", "Masters Degree", "Doctorate (PHD)"].includes(edu.level)
+      );
+      if (!minLevel) {
+        return 'Project County Assistant Support Officer requires at least a Diploma';
+      }
+    }
+    if (job.grade === "DUH 6") {
+      const minLevel = form.educationBackground.find(edu => 
+        ["Bachelors Degree", "Masters Degree", "Doctorate (PHD)"].includes(edu.level)
+      );
+      if (!minLevel) {
+        return 'Project County Support Officer requires at least a Bachelor\'s Degree';
+      }
     }
 
     const hasWorkExp = form.workExperience.some(exp => isWorkExperienceComplete(exp));
@@ -934,10 +963,13 @@ function ApplyForm({ job }) {
         referenceNumber: generateRef()
       };
 
+      const token = localStorage.getItem('dha_token');
+      
       const res = await fetch('/api/applications', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token || ''}`
         },
         body: JSON.stringify({
           jobId: job.id,
@@ -1179,7 +1211,7 @@ function ApplyForm({ job }) {
         <Input label="First Name" field="firstName" placeholder="e.g. Amina" value={form.firstName} onChange={handleFieldChange} touched={touched.firstName} error={!form.firstName} />
         <Input label="Other Name" field="otherName" placeholder="e.g. Wanjiku" value={form.otherName} onChange={handleFieldChange} touched={touched.otherName} error={!form.otherName} />
         <Input label="Surname" field="surname" placeholder="e.g. Kamau" value={form.surname} onChange={handleFieldChange} touched={touched.surname} error={!form.surname} />
-        <Input label="National Identity Number" field="idNo" placeholder="Enter your ID number" value={form.idNo} onChange={handleFieldChange} touched={touched.idNo} error={!form.idNo} />
+        <Input label="National ID Number (7-8 digits)" field="idNo" placeholder="e.g. 12345678" value={form.idNo} onChange={handleIdNoChange} touched={touched.idNo} error={!form.idNo} />
         <Input label="Age" field="age" type="number" placeholder="e.g. 28" value={form.age} onChange={handleFieldChange} touched={touched.age} error={!form.age} />
         <Select label="Gender" field="gender" options={["Male", "Female"]} value={form.gender} onChange={handleFieldChange} touched={touched.gender} error={!form.gender} />
         <Select label="Ethnic Group" field="ethnicGroup" options={ETHNIC_GROUPS} value={form.ethnicGroup} onChange={handleFieldChange} touched={touched.ethnicGroup} error={!form.ethnicGroup} />

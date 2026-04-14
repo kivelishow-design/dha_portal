@@ -34,7 +34,8 @@ const validatePhone = (phone) => {
 
 const validateIdNumber = (idNo) => {
   if (!idNo) return true;
-  return /^[0-9]{7,8}$/.test(idNo);
+  const digitsOnly = idNo.replace(/\D/g, '');
+  return /^[0-9]{7,8}$/.test(digitsOnly);
 };
 
 const generateToken = (user) => {
