@@ -17,7 +17,7 @@ echo "=========================================="
 echo "  DHA Career Portal - Starting"
 echo "=========================================="
 
-# Create logs directory
+# Create directories
 mkdir -p "$LOG_DIR"
 
 # Function to cleanup on exit
@@ -30,24 +30,30 @@ cleanup() {
 }
 trap cleanup INT TERM
 
-# Check PostgreSQL
-echo -e "${YELLOW}[1/5] Checking PostgreSQL...${NC}"
-if ! PGPASSWORD='0$gX[£49"v^A4jyWBY^y8O5to=E+2x<'\'80D}'u$2G^4=0<ccRT' psql -h localhost -U sThDpWWdaingaOEJMbzxVFDGhlwSbQGlKlEKpJ -d zIaBQwFGFHNwgoZGcRDmPyVpOqlkaDJN -c "SELECT 1;" > /dev/null 2>&1; then
-    echo -e "${RED}PostgreSQL not running or database not found!${NC}"
-    echo "Run ./setup-postgres.sh first"
+# Read config from .env (without quotes on password)
+echo -e "${YELLOW}[1/4] Checking PostgreSQL...${NC}"
+DB_HOST=$(grep DB_HOST "$SCRIPT_DIR/server/.env" | cut -d= -f2)
+DB_PORT=$(grep DB_PORT "$SCRIPT_DIR/server/.env" | cut -d= -f2)
+DB_NAME=$(grep DB_NAME "$SCRIPT_DIR/server/.env" | cut -d= -f2)
+DB_USER=$(grep DB_USER "$SCRIPT_DIR/server/.env" | cut -d= -f2)
+DB_PASS_LINE=$(grep DB_PASSWORD "$SCRIPT_DIR/server/.env")
+DB_PASSWORD=$(echo "$DB_PASS_LINE" | cut -d= -f2- | sed "s/^'//; s/'$//")
+
+if ! PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -c "SELECT 1;" > /dev/null 2>&1; then
+    echo -e "${RED}PostgreSQL not ready! Run ./setup-postgres.sh first${NC}"
     exit 1
 fi
 echo -e "${GREEN}   PostgreSQL OK${NC}"
 
 # Kill existing processes
-echo -e "${YELLOW}[2/5] Cleaning up old processes...${NC}"
+echo -e "${YELLOW}[2/4] Cleaning up old processes...${NC}"
 pkill -f "node.*server.js" 2>/dev/null || true
 pkill -f "react-scripts" 2>/dev/null || true
 sleep 2
 echo -e "${GREEN}   Done${NC}"
 
-# Auto backup on startup (optional)
-echo -e "${YELLOW}[3/5] Running database backup...${NC}"
+# Run database backup
+echo -e "${YELLOW}[3/4] Running database backup...${NC}"
 if [ -f "$SCRIPT_DIR/backup-db.sh" ]; then
     chmod +x "$SCRIPT_DIR/backup-db.sh"
     "$SCRIPT_DIR/backup-db.sh" > "$LOG_DIR/backup.log" 2>&1 || true
@@ -57,7 +63,7 @@ else
 fi
 
 # Start Backend
-echo -e "${YELLOW}[4/5] Starting Backend Server (Port 5000)...${NC}"
+echo -e "${YELLOW}[4/4] Starting Backend Server (Port 5000)...${NC}"
 cd "$SCRIPT_DIR/server"
 node server.js > "$LOG_DIR/backend.log" 2>&1 &
 BACKEND_PID=$!
@@ -71,14 +77,10 @@ else
 fi
 
 # Start Frontend
-echo -e "${YELLOW}[5/5] Starting Frontend (Port 3000)...${NC}"
 cd "$SCRIPT_DIR"
 CI=true PORT=3000 npm start > "$LOG_DIR/frontend.log" 2>&1 &
 FRONTEND_PID=$!
 
-echo -e "${GREEN}   Frontend starting...${NC}"
-
-# Wait for frontend
 echo ""
 echo -e "${GREEN}=========================================="
 echo -e "  DHA Career Portal is Ready!"
@@ -88,11 +90,7 @@ echo -e "  Backend API: ${GREEN}http://localhost:5000${NC}"
 echo -e "  Frontend:    ${GREEN}http://localhost:3000${NC}"
 echo ""
 echo "  Logs: $LOG_DIR/"
-echo "  - backend.log"
-echo "  - frontend.log"
-echo "  - backup.log"
 echo ""
 echo -e "Press ${RED}Ctrl+C${NC} to stop all servers"
 
-# Wait
 wait
