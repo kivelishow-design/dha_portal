@@ -24,15 +24,4 @@ yarn-error.log*
 
 # server data
 /server/data
-/server/.env
-/server/*.log
 /server/uploads
-/server/node_modules
-
-# backup files
-/server/db-original.js
-/server/db-production.js
-*.backup
-*.bak
-/backups
-/logs

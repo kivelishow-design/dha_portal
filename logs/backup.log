@@ -1,12 +1,8 @@
 ==========================================
   DHA Portal - Database Backup
 ==========================================
-Database: zIaBQwFGFHNwgoZGcRDmPyVpOqlkaDJN
-Backup file: /home/yoda/PortalDha/backups/dha_backup_20260414_075242.sql
-Backup completed successfully!
-Size: 8.0K
-Cleaning backups older than 30 days...
-Backup saved to: /home/yoda/PortalDha/backups/dha_backup_20260414_075242.sql
+Database: dha_portal
+Backup completed! Size: 12K
 ==========================================
   Backup Complete
 ==========================================

@@ -5,6 +5,7 @@
   Status: RUNNING
   Port: 5000
   Storage: PostgreSQL
-  Database: zIaBQwFGFHNwgoZGcRDmPyVpOqlkaDJN
+  Database: dha_portal
 ========================================
 
+SIGTERM received, closing database pool...
