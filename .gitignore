@@ -24,5 +24,4 @@ yarn-error.log*
 
 # server data
 /server/data
-/server/.env
-/server/*.log
+/server/uploads

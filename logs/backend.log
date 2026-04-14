@@ -1,0 +1,11 @@
+
+========================================
+  DHA Portal Server
+========================================
+  Status: RUNNING
+  Port: 5000
+  Storage: PostgreSQL
+  Database: dha_portal
+========================================
+
+SIGTERM received, closing database pool...
