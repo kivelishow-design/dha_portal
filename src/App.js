@@ -1,11 +1,8 @@
-import { useState } from 'react';
 import { AuthProvider } from './AuthContext';
 import DHARecruitmentPortal from './DHARecruitmentPortal';
 import './App.css';
 
 function MainApp() {
-  const [view, setView] = useState('jobs');
-
   return <DHARecruitmentPortal />;
 }
 

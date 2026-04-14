@@ -461,6 +461,105 @@ app.get('/api/track', async (req, res) => {
   }
 });
 
+function authenticateAdmin(req, res, next) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+  const token = authHeader.split(' ')[1];
+  if (!token || token.length < 10) {
+    return res.status(401).json({ message: 'Invalid token' });
+  }
+  next();
+}
+
+app.get('/api/admin/all-applications', authenticateAdmin, async (req, res) => {
+  try {
+    const result = await db.query(
+      'SELECT id, jobid, jobtitle, jobref, formdata, referencenumber, status, submittedat, idno, userid FROM applications ORDER BY submittedat DESC'
+    );
+
+    const applications = result.rows.map(row => {
+      let formData = {};
+      try {
+        formData = typeof row.formdata === 'string' ? JSON.parse(row.formdata) : (row.formdata || {});
+      } catch (e) {}
+      
+      return {
+        id: row.id,
+        jobId: row.jobid,
+        jobTitle: row.jobtitle,
+        jobRef: row.jobref,
+        referenceNumber: row.referencenumber,
+        status: row.status,
+        submittedAt: row.submittedat,
+        idNo: row.idno,
+        formData,
+        longlistStatus: row.longliststatus || 'pending',
+        shortlistStatus: row.shortliststatus || 'pending',
+        userId: row.userid
+      };
+    });
+
+    res.json(applications);
+  } catch (error) {
+    console.error('Admin fetch error:', error);
+    res.status(500).json({ message: 'Failed to fetch applications' });
+  }
+});
+
+app.put('/api/admin/applications/:id/longlist', authenticateAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    
+    if (!['pending', 'longlisted', 'not_longlisted'].includes(status)) {
+      return res.status(400).json({ message: 'Invalid status' });
+    }
+
+    await db.query(
+      'UPDATE applications SET longliststatus = $1, updatedat = $2 WHERE id = $3',
+      [status, new Date().toISOString(), id]
+    );
+    
+    res.json({ message: 'Longlist status updated' });
+  } catch (error) {
+    console.error('Longlist update error:', error);
+    res.status(500).json({ message: 'Failed to update status' });
+  }
+});
+
+app.put('/api/admin/applications/:id/shortlist', authenticateAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    
+    if (!['pending', 'shortlisted', 'not_shortlisted'].includes(status)) {
+      return res.status(400).json({ message: 'Invalid status' });
+    }
+
+    await db.query(
+      'UPDATE applications SET shortliststatus = $1, updatedat = $2 WHERE id = $3',
+      [status, new Date().toISOString(), id]
+    );
+    
+    res.json({ message: 'Shortlist status updated' });
+  } catch (error) {
+    console.error('Shortlist update error:', error);
+    res.status(500).json({ message: 'Failed to update status' });
+  }
+});
+
+app.get('/api/admin/applications/:id/download', authenticateAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    res.status(200).json({ message: 'Download endpoint - implement file serving in production' });
+  } catch (error) {
+    console.error('Download error:', error);
+    res.status(500).json({ message: 'Failed to download attachments' });
+  }
+});
+
 app.get('/api/admin/applications/csv', async (req, res) => {
   try {
     const appsResult = await db.query(
