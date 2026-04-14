@@ -489,15 +489,16 @@ app.post('/api/applications', authenticateToken, applicationLimiter, async (req,
     const formDataIdNo = sanitizeInput(formData.idNo);
     if (formDataIdNo) {
       const existingIdNo = await client.query(
-        'SELECT id, referencenumber FROM applications WHERE idno = $1 AND jobid = $2',
-        [formDataIdNo, jobId]
+        'SELECT id, jobtitle, referencenumber FROM applications WHERE idno = $1',
+        [formDataIdNo]
       );
 
       if (existingIdNo.rows.length > 0) {
         await client.query('ROLLBACK');
         return res.status(400).json({
-          error: 'This National ID has already been used to apply for this position.',
+          error: 'This National ID has already been used to apply for a position. Only one application per National ID is allowed.',
           code: 'ID_ALREADY_USED',
+          jobTitle: existingIdNo.rows[0].jobtitle,
           referenceNumber: existingIdNo.rows[0].referencenumber
         });
       }
