@@ -5,19 +5,21 @@ const GRAPH_CLIENT_ID = process.env.GRAPH_CLIENT_ID;
 const GRAPH_TENANT_ID = process.env.GRAPH_TENANT_ID;
 const GRAPH_CLIENT_SECRET = process.env.GRAPH_CLIENT_SECRET;
 
-if (!GRAPH_CLIENT_ID || !GRAPH_TENANT_ID || !GRAPH_CLIENT_SECRET) {
+let cca = null;
+
+if (GRAPH_CLIENT_ID && GRAPH_TENANT_ID && GRAPH_CLIENT_SECRET) {
+  const msalConfig = {
+    auth: {
+      clientId: GRAPH_CLIENT_ID,
+      authority: `https://login.microsoftonline.com/${GRAPH_TENANT_ID}`,
+      clientSecret: GRAPH_CLIENT_SECRET,
+    },
+  };
+
+  cca = new msal.ConfidentialClientApplication(msalConfig);
+} else {
   console.warn('WARNING: Graph API credentials not configured. Emails will be logged only.');
 }
-
-const msalConfig = {
-  auth: {
-    clientId: GRAPH_CLIENT_ID,
-    authority: `https://login.microsoftonline.com/${GRAPH_TENANT_ID}`,
-    clientSecret: GRAPH_CLIENT_SECRET,
-  },
-};
-
-const cca = new msal.ConfidentialClientApplication(msalConfig);
 
 const tokenRequest = {
   scopes: ['https://graph.microsoft.com/.default'],
@@ -31,11 +33,11 @@ async function getAccessToken() {
     return cachedToken;
   }
 
-  try {
-    if (!GRAPH_CLIENT_ID || !GRAPH_TENANT_ID || !GRAPH_CLIENT_SECRET) {
-      throw new Error('Graph API credentials not configured');
-    }
+  if (!cca) {
+    throw new Error('Graph API credentials not configured');
+  }
 
+  try {
     const response = await cca.acquireTokenByClientCredential(tokenRequest);
     cachedToken = response.accessToken;
     tokenExpiry = Date.now() + (response.expiresIn * 1000) - 60000;
