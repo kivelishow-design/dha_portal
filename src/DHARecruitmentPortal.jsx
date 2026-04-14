@@ -949,8 +949,9 @@ function ApplyForm({ job }) {
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Submission failed');
-      setReferenceNumber(data.applicationId ? `DHA/${job.ref.split('/')[1]}/${data.applicationId.slice(-6)}` : generateRef());
+      setReferenceNumber(data.referenceNumber || `DHA/${job.ref.split('/')[1]}/${data.applicationId?.slice(-6)}` || generateRef());
       setSubmitted(true);
+      alert('Application submitted successfully!\nReference: ' + (data.referenceNumber || setReferenceNumber));
     } catch (err) {
       setError(err.message);
     } finally {

@@ -27,13 +27,15 @@ CREATE TABLE IF NOT EXISTS applications (
     jobref TEXT NOT NULL,
     formdata TEXT NOT NULL DEFAULT '{}',
     idno TEXT DEFAULT '',
+    cv_file BYTEA,
+    id_file BYTEA,
+    cover_letter_file BYTEA,
+    certificates BYTEA,
+    disability_cert BYTEA,
     referencenumber VARCHAR(100),
     status TEXT DEFAULT 'submitted',
     submittedat TEXT DEFAULT '',
-    updatedat TEXT DEFAULT '',
-    confirmation_email_sent_at TEXT,
-    email_error TEXT,
-    retry_count INTEGER DEFAULT 0
+    updatedat TEXT DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS email_logs (

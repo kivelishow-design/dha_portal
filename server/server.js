@@ -479,22 +479,47 @@ app.post('/api/applications', authenticateToken, applicationLimiter, async (req,
       }
     }
 
+    const decodeBase64ToBuffer = (base64String) => {
+      if (!base64String || typeof base64String !== 'string') return null;
+      const base64Data = base64String.replace(/^data:[^;]+;base64,/, '');
+      return Buffer.from(base64Data, 'base64');
+    };
+
     const applicationId = uuidv4();
     const submittedAt = new Date().toISOString();
     const refSuffix = applicationId.slice(-6).toUpperCase();
     const referenceNumber = `DHA/${jobRef.split('/')[1] || 'APP'}/${refSuffix}`;
-    const formDataJson = JSON.stringify(formData);
+    
+    const formDataWithoutFiles = { ...formData };
+    const cvFile = decodeBase64ToBuffer(formData.cvFile);
+    const idFile = decodeBase64ToBuffer(formData.idFile);
+    const coverLetterFile = decodeBase64ToBuffer(formData.coverLetterFile);
+    const disabilityCert = decodeBase64ToBuffer(formData.disabilityCertificateFile);
+    
+    delete formDataWithoutFiles.cvFile;
+    delete formDataWithoutFiles.idFile;
+    delete formDataWithoutFiles.coverLetterFile;
+    delete formDataWithoutFiles.disabilityCertificateFile;
+    if (formDataWithoutFiles.educationBackground) {
+      formDataWithoutFiles.educationBackground = formDataWithoutFiles.educationBackground.map(edu => ({ ...edu, certificateFile: null }));
+    }
+    if (formDataWithoutFiles.professionalCerts) {
+      formDataWithoutFiles.professionalCerts = formDataWithoutFiles.professionalCerts.map(cert => ({ ...cert, file: null }));
+    }
+    
+    const formDataJson = JSON.stringify(formDataWithoutFiles);
 
     await client.query(
-      `INSERT INTO applications (id, userid, jobid, jobtitle, jobref, formdata, idno, referencenumber, status, submittedat)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [applicationId, req.user.id, jobId, sanitizeInput(jobTitle), sanitizeInput(jobRef), formDataJson, formDataIdNo || '', referenceNumber, 'submitted', submittedAt]
+      `INSERT INTO applications (id, userid, jobid, jobtitle, jobref, formdata, idno, cv_file, id_file, cover_letter_file, disability_cert, referencenumber, status, submittedat)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+      [applicationId, req.user.id, jobId, sanitizeInput(jobTitle), sanitizeInput(jobRef), formDataJson, formDataIdNo || '', cvFile, idFile, coverLetterFile, disabilityCert, referenceNumber, 'submitted', submittedAt]
     );
 
     await client.query('COMMIT');
 
     res.status(201).json({
       message: 'Application submitted successfully!',
+      referenceNumber,
       applicationId,
       referenceNumber,
       submittedAt,
