@@ -31,7 +31,7 @@ const JOBS = [
     id: 1,
     title: "Project County Support Officer",
     department: "Digital Health Systems Support",
-    ref: "DHA/DPS/022/2026",
+    ref: "DHA/DPS/022",
     grade: "DUH 6",
     level: "mid",
     levelLabel: "Mid-Level",
@@ -69,7 +69,7 @@ const JOBS = [
     id: 2,
     title: "Project County Assistant Support Officer",
     department: "Digital Health Systems Support",
-    ref: "DHA/DPS/023/2026",
+    ref: "DHA/DPS/023",
     grade: "DUH 7",
     level: "entry",
     levelLabel: "Entry-Level",
@@ -281,7 +281,7 @@ function FaviconInjector() {
   return null;
 }
 
-function HeroSection({ jobCount, onBackToDashboard }) {
+function HeroSection({ jobCount }) {
   return (
     <div style={{ background: C.navy, position: "relative", overflow: "hidden", paddingBottom: "3rem" }}>
       <div style={{
@@ -311,14 +311,6 @@ function HeroSection({ jobCount, onBackToDashboard }) {
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "1.5rem" }}>
-          {onBackToDashboard && (
-            <button onClick={onBackToDashboard} style={{
-              background: "transparent", color: C.cyan, border: `1px solid ${C.cyan}`, fontSize: 13,
-              padding: "8px 16px", borderRadius: 6, cursor: "pointer", fontWeight: 500
-            }}>
-              ← My Dashboard
-            </button>
-          )}
           {["About DHA", "Contact"].map(l => (
             <a key={l} href="#" style={{ color: "rgba(255,255,255,0.6)", fontSize: 14, textDecoration: "none" }}
               onMouseEnter={e => e.target.style.color = C.cyan}
@@ -543,7 +535,7 @@ function WorkExperienceEntry({ exp, idx, onUpdate, onRemove, canRemove }) {
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 12 }}>
         <div>
-          <label style={lblStyle}>Organisation/Company <span className="required-star">*</span></label>
+          <label style={lblStyle}>Organisation <span className="required-star">*</span></label>
           <input
             className={`form-input ${touched.organisation && !exp.organisation ? 'error' : ''}`}
             placeholder="e.g. Ministry of Health"
@@ -555,7 +547,7 @@ function WorkExperienceEntry({ exp, idx, onUpdate, onRemove, canRemove }) {
         </div>
 
         <div>
-          <label style={lblStyle}>Position/Title <span className="required-star">*</span></label>
+          <label style={lblStyle}>Job Title <span className="required-star">*</span></label>
           <input
             className={`form-input ${touched.position && !exp.position ? 'error' : ''}`}
             placeholder="e.g. IT Support Officer"
@@ -563,11 +555,11 @@ function WorkExperienceEntry({ exp, idx, onUpdate, onRemove, canRemove }) {
             onChange={e => onUpdate("position", e.target.value)}
             onBlur={() => setTouched(t => ({ ...t, position: true }))}
           />
-          {touched.position && !exp.position && <div className="error-text">Position is required</div>}
+          {touched.position && !exp.position && <div className="error-text">Job title is required</div>}
         </div>
 
         <div>
-          <label style={lblStyle}>From (Year) <span className="required-star">*</span></label>
+          <label style={lblStyle}>From Year <span className="required-star">*</span></label>
           <input
             className={`form-input ${touched.yearsFrom && !exp.yearsFrom ? 'error' : ''}`}
             type="number"
@@ -580,11 +572,11 @@ function WorkExperienceEntry({ exp, idx, onUpdate, onRemove, canRemove }) {
         </div>
 
         <div>
-          <label style={lblStyle}>To (Year) <span className="required-star">*</span></label>
+          <label style={lblStyle}>To Year <span className="required-star">*</span></label>
           <input
             className={`form-input ${touched.yearsTo && !exp.yearsTo ? 'error' : ''}`}
             type="number"
-            placeholder="e.g. 2023 or Current"
+            placeholder="e.g. 2023"
             value={exp.yearsTo || ""}
             onChange={e => onUpdate("yearsTo", e.target.value)}
             onBlur={() => setTouched(t => ({ ...t, yearsTo: true }))}
@@ -767,13 +759,6 @@ function ApplyForm({ job }) {
 
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        setError("Please log in to submit application");
-        setLoading(false);
-        return;
-      }
-
       const submitData = {
         ...form,
         referenceNumber: generateRef()
@@ -782,8 +767,7 @@ function ApplyForm({ job }) {
       const res = await fetch('/api/applications', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({
           jobId: job.id,
@@ -924,13 +908,6 @@ function ApplyForm({ job }) {
     setSavingDraft(true);
     setError("");
     try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        setError("Please log in to save draft");
-        setSavingDraft(false);
-        return;
-      }
-
       const draftData = {
         jobId: job.id,
         jobTitle: job.title,
@@ -1503,7 +1480,7 @@ function DetailPanel({ job }) {
   );
 }
 
-export default function DHARecruitmentPortal({ onBackToDashboard }) {
+export default function DHARecruitmentPortal() {
   const [activeId, setActiveId] = useState(null);
   const [search, setSearch] = useState("");
 
@@ -1525,7 +1502,7 @@ export default function DHARecruitmentPortal({ onBackToDashboard }) {
     <>
       <FaviconInjector />
       <div style={{ minHeight: "100vh", background: C.offWhite, display: "flex", flexDirection: "column" }}>
-        <HeroSection jobCount={JOBS.length} onBackToDashboard={onBackToDashboard} />
+        <HeroSection jobCount={JOBS.length} />
 
         <div style={{ display: "grid", gridTemplateColumns: "360px 1fr", flex: 1, minHeight: "calc(100vh - 500px)" }}>
           <div style={{ background: "#fff", borderRight: `1px solid ${C.grayLight}`, display: "flex", flexDirection: "column" }}>

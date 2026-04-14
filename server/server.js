@@ -1,12 +1,11 @@
 const express = require('express');
 const cors = require('cors');
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
-const crypto = require('crypto');
-const nodemailer = require('nodemailer');
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
 const db = require('./db');
 require('dotenv').config();
 
@@ -38,14 +37,6 @@ app.use(cors(corsOptions));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  message: { message: 'Too many attempts. Please try again after 15 minutes.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
 const generalLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 100,
@@ -56,91 +47,254 @@ const generalLimiter = rateLimit({
 
 app.use('/api/', generalLimiter);
 
-if (!process.env.JWT_SECRET) {
-  console.error('FATAL: JWT_SECRET environment variable is required');
-  process.exit(1);
-}
-const JWT_SECRET = process.env.JWT_SECRET;
 const PORT = process.env.PORT || 5000;
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 
-const EMAIL_USER = process.env.EMAIL_USER;
-const EMAIL_PASS = process.env.EMAIL_PASS;
-const EMAIL_FROM = process.env.EMAIL_FROM || EMAIL_USER;
+const UPLOAD_DIR = path.join(__dirname, 'uploads');
+if (!fs.existsSync(UPLOAD_DIR)) {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+}
 
-let mailTransporter = null;
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, UPLOAD_DIR);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + uuidv4().slice(0, 8);
+    cb(null, uniqueSuffix + '-' + file.originalname);
+  }
+});
 
-function initMailTransporter() {
-  if (EMAIL_USER && EMAIL_PASS) {
-    mailTransporter = nodemailer.createTransport({
-      host: 'smtp.office365.com',
-      port: 587,
-      secure: false,
-      tls: { ciphers: 'SSLv3' },
-      auth: {
-        user: EMAIL_USER,
-        pass: EMAIL_PASS
+const upload = multer({
+  storage: storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowedMimeTypes = [
+      'application/pdf',
+      'application/x-pdf',
+      'application/octet-stream'
+    ];
+    
+    if (allowedMimeTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only PDF files are allowed'));
+    }
+  }
+});
+
+const PDF_SIGNATURES = [
+  { hex: '25 50 44 46', offset: 0 },
+  { hex: '25 50 44 46 2d', offset: 0 }
+];
+
+const DANGEROUS_PATTERNS = [
+  /<script/i,
+  /javascript:/i,
+  /on\w+\s*=/i,
+  /<iframe/i,
+  /<object/i,
+  /<embed/i,
+  /<applet/i,
+  /<svg.*onload/i,
+  /eval\s*\(/i,
+  /expression\s*\(/i,
+  /data:\s*text\/html/i,
+  /<\?php/i,
+  /<\?xml/i,
+  /<html/i,
+  /<head/i,
+  /<body/i,
+  /<\!DOCTYPE/i,
+];
+
+const MALWARE_SIGNATURES = [
+  /TVnQAAAAAAP4AAgABAAIA/i,
+  /UklGRl9AAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgA/i,
+  /AVEAAAAHAAEA/i,
+];
+
+function analyzeFileContent(filePath) {
+  try {
+    const buffer = Buffer.alloc(8192);
+    const fd = fs.openSync(filePath, 'r');
+    const bytesRead = fs.readSync(fd, buffer, 0, 8192, 0);
+    fs.closeSync(fd);
+    
+    const firstBytes = buffer.slice(0, 5).toString('hex').toLowerCase();
+    
+    const isPdfSignature = firstBytes.startsWith('25504446');
+    if (!isPdfSignature) {
+      return { valid: false, error: 'Invalid file format - not a valid PDF' };
+    }
+    
+    const content = buffer.slice(0, bytesRead).toString('utf8');
+    
+    for (const pattern of DANGEROUS_PATTERNS) {
+      if (pattern.test(content)) {
+        return { valid: false, error: 'File contains potentially dangerous content' };
       }
-    });
+    }
+    
+    for (const sig of MALWARE_SIGNATURES) {
+      if (sig.test(content)) {
+        return { valid: false, error: 'File contains suspicious patterns' };
+      }
+    }
+    
+    const nullBytes = (content.match(/\x00/g) || []).length;
+    if (nullBytes > bytesRead * 0.3) {
+      return { valid: false, error: 'File contains excessive null bytes' };
+    }
+    
+    return { valid: true };
+    
+  } catch (error) {
+    return { valid: false, error: 'Failed to analyze file content' };
   }
 }
-initMailTransporter();
 
 function sanitizeString(str) {
   if (typeof str !== 'string') return '';
-  return str.replace(/[<>\"'&]/g, '').trim();
+  return str.replace(/[<>"'&]/g, '').trim();
 }
 
-function validateEmail(email) {
-  if (!email || typeof email !== 'string') return false;
-  const re = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-  return re.test(email.trim());
-}
-
-function validatePassword(password) {
-  if (!password || password.length < 8) return 'Password must be at least 8 characters';
-  if (!/[A-Z]/.test(password)) return 'Password must contain at least one uppercase letter';
-  if (!/[a-z]/.test(password)) return 'Password must contain at least one lowercase letter';
-  if (!/[0-9]/.test(password)) return 'Password must contain at least one number';
-  return null;
-}
-
-function generateToken(user) {
-  return jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
-}
-
-async function sendEmail({ to, subject, html }) {
-  if (!mailTransporter) {
-    console.warn('Email not configured (EMAIL_USER/EMAIL_PASS missing). Skipping email to:', to);
-    console.log('Email content:', { to, subject });
-    return;
+function validateInput(value, type) {
+  if (value === undefined || value === null) return { valid: false };
+  
+  const strValue = String(value);
+  
+  switch (type) {
+    case 'idNo':
+      if (!/^\d{8,9}$/.test(strValue)) return { valid: false };
+      return { valid: true, value: strValue };
+    
+    case 'jobId':
+      if (!/^\d+$/.test(strValue)) return { valid: false };
+      return { valid: true, value: strValue };
+    
+    case 'reference':
+      if (!/^DHA\/[\w\/]+\/\w{6}$/i.test(strValue)) return { valid: false };
+      return { valid: true, value: strValue };
+    
+    case 'json':
+      try {
+        const parsed = JSON.parse(strValue);
+        return { valid: true, value: parsed };
+      } catch {
+        return { valid: false };
+      }
+    
+    default:
+      return { valid: true, value: strValue.slice(0, 10000) };
   }
+}
 
+function validateIdNumber(idNo) {
+  if (!idNo || typeof idNo !== 'string') return { valid: false, error: 'ID number is required' };
+  const cleaned = idNo.replace(/\s/g, '');
+  if (!/^\d{8,9}$/.test(cleaned)) {
+    return { valid: false, error: 'ID number must be 8 or 9 digits' };
+  }
+  return { valid: true, idNo: cleaned };
+}
+
+function sanitizeFormData(data) {
+  const safe = {};
+  const allowedFields = [
+    'firstName', 'otherName', 'surname', 'idNo', 'age', 'gender',
+    'ethnicGroup', 'homeCounty', 'subCounty', 'disabilityStatus',
+    'vacancyNumber', 'jobGroup', 'email', 'phone', 'professionalCerts',
+    'statementOfSuitability', 'educationBackground', 'workExperience'
+  ];
+  
+  for (const field of allowedFields) {
+    if (data[field] !== undefined) {
+      if (typeof data[field] === 'string') {
+        safe[field] = sanitizeString(data[field]);
+      } else if (Array.isArray(data[field])) {
+        safe[field] = data[field].map(item => {
+          if (typeof item === 'string') return sanitizeString(item);
+          if (typeof item === 'object') {
+            const sanitized = {};
+            for (const key of Object.keys(item)) {
+              if (typeof item[key] === 'string') {
+                sanitized[key] = sanitizeString(item[key]);
+              } else {
+                sanitized[key] = item[key];
+              }
+            }
+            return sanitized;
+          }
+          return item;
+        });
+      } else {
+        safe[field] = data[field];
+      }
+    }
+  }
+  
+  return safe;
+}
+
+app.post('/api/upload', upload.single('file'), (req, res) => {
   try {
-    await mailTransporter.sendMail({
-      from: EMAIL_FROM,
-      to,
-      subject,
-      html
+    if (!req.file) {
+      return res.status(400).json({ message: 'No file uploaded' });
+    }
+    
+    const analysis = analyzeFileContent(req.file.path);
+    if (!analysis.valid) {
+      fs.unlinkSync(req.file.path);
+      return res.status(400).json({ message: analysis.error });
+    }
+    
+    const ext = path.extname(req.file.originalname).toLowerCase();
+    const storedFilename = req.file.filename;
+    const fileUrl = `/api/uploads/${storedFilename}`;
+    
+    res.json({
+      message: 'File uploaded successfully',
+      filename: storedFilename,
+      originalName: req.file.originalname,
+      size: req.file.size,
+      url: fileUrl
     });
-    console.log('Email sent successfully to:', to);
-  } catch (e) {
-    console.error('Failed to send email:', e);
+    
+  } catch (error) {
+    console.error('Upload error:', error);
+    if (req.file && req.file.path) {
+      try { fs.unlinkSync(req.file.path); } catch (e) {}
+    }
+    res.status(500).json({ message: 'File upload failed' });
   }
-}
+});
 
-function authenticateToken(req, res, next) {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
+app.use('/api/uploads', express.static(UPLOAD_DIR, {
+  setHeaders: (res, filePath) => {
+    const ext = path.extname(filePath).toLowerCase();
+    if (ext === '.pdf') {
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', 'inline');
+    }
+  }
+}));
 
-  if (!token) return res.status(401).json({ message: 'Access denied' });
-
-  jwt.verify(token, JWT_SECRET, (err, user) => {
-    if (err) return res.status(403).json({ message: 'Session expired. Please sign in again.' });
-    req.user = user;
-    next();
-  });
-}
+app.delete('/api/upload/:filename', (req, res) => {
+  try {
+    const filename = req.params.filename;
+    const filePath = path.join(UPLOAD_DIR, filename);
+    
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+      res.json({ message: 'File deleted successfully' });
+    } else {
+      res.status(404).json({ message: 'File not found' });
+    }
+  } catch (error) {
+    console.error('Delete error:', error);
+    res.status(500).json({ message: 'Failed to delete file' });
+  }
+});
 
 app.get('/api/health', async (req, res) => {
   try {
@@ -151,351 +305,33 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-app.post('/api/auth/register', async (req, res) => {
-  const client = await db.getClient();
-  try {
-    const { email, password, firstName, surname, idNo, phone, county, gender } = req.body;
-
-    if (!email || !validateEmail(email)) {
-      return res.status(400).json({ message: 'Please provide a valid email address' });
-    }
-
-    const passwordError = validatePassword(password);
-    if (passwordError) {
-      return res.status(400).json({ message: passwordError });
-    }
-
-    const sanitizedFirstName = sanitizeString(firstName);
-    const sanitizedSurname = sanitizeString(surname);
-
-    if (!sanitizedFirstName || !sanitizedSurname) {
-      return res.status(400).json({ message: 'First name and surname are required' });
-    }
-
-    await client.query('BEGIN');
-
-    const existingUser = await client.query(
-      'SELECT id FROM users WHERE LOWER(email) = LOWER($1)',
-      [email]
-    );
-    
-    if (existingUser.rows.length > 0) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ message: 'Email already registered. Please sign in or use forgot password.' });
-    }
-
-    const hashedPassword = bcrypt.hashSync(password, 10);
-    const userId = uuidv4();
-    const now = new Date().toISOString();
-
-    const result = await client.query(
-      `INSERT INTO users (id, email, password, firstname, surname, idno, phone, county, gender, createdat) 
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) 
-       RETURNING id, email, firstname, surname`,
-      [userId, email.toLowerCase().trim(), hashedPassword, sanitizedFirstName, sanitizedSurname, sanitizeString(idNo) || '', sanitizeString(phone) || '', sanitizeString(county) || '', sanitizeString(gender) || '', now]
-    );
-
-    await client.query('COMMIT');
-
-    const newUser = result.rows[0];
-    const token = generateToken({ id: userId, email: newUser.email });
-
-    await sendEmail({
-      to: newUser.email,
-      subject: 'DHA Career Portal - Registration Received',
-      html: `
-        <div style="font-family: Arial, sans-serif; line-height: 1.5;">
-          <h2>Registration Received</h2>
-          <p>Dear ${sanitizedFirstName} ${sanitizedSurname},</p>
-          <p>Your registration has been received successfully.</p>
-          <p>You can now sign in and submit your application(s) on the DHA Career Portal.</p>
-          <p style="color:#64748b;font-size:12px;">If you did not create this account, you can ignore this email.</p>
-        </div>
-      `
-    });
-
-    res.status(201).json({
-      message: 'Registration successful',
-      token,
-      user: { id: userId, email: newUser.email, firstName: newUser.firstname, surname: newUser.surname }
-    });
-  } catch (error) {
-    await client.query('ROLLBACK');
-    console.error('Registration error:', error);
-    res.status(500).json({ message: 'Registration failed. Please try again.' });
-  } finally {
-    client.release();
-  }
-});
-
-app.post('/api/auth/login', async (req, res) => {
-  try {
-    const { email, password } = req.body;
-
-    if (!email || !password) {
-      return res.status(400).json({ message: 'Email and password are required' });
-    }
-
-    const result = await db.query(
-      'SELECT id, email, password, firstname, surname, temp_password, temp_password_expires_at, must_change_password FROM users WHERE LOWER(email) = LOWER($1)',
-      [email]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(401).json({ message: 'Invalid email or password' });
-    }
-
-    const user = result.rows[0];
-    let passwordMatch = false;
-    let isTempPassword = false;
-    let mustChangePassword = user.must_change_password;
-
-    if (user.temp_password && user.temp_password_expires_at && Date.now() < user.temp_password_expires_at) {
-      if (bcrypt.compareSync(password, user.temp_password)) {
-        passwordMatch = true;
-        isTempPassword = true;
-      }
-    }
-
-    if (!passwordMatch && bcrypt.compareSync(password, user.password)) {
-      passwordMatch = true;
-    }
-
-    if (!passwordMatch) {
-      return res.status(401).json({ message: 'Invalid email or password' });
-    }
-
-    const token = generateToken(user);
-    res.json({
-      message: 'Login successful',
-      token,
-      mustChangePassword,
-      user: { id: user.id, email: user.email, firstName: user.firstname, surname: user.surname }
-    });
-  } catch (error) {
-    console.error('Login error:', error);
-    res.status(500).json({ message: 'Login failed. Please try again.' });
-  }
-});
-
-app.post('/api/auth/change-password', authenticateToken, async (req, res) => {
-  try {
-    const { currentPassword, newPassword, confirmPassword } = req.body;
-    const userId = req.user.id;
-
-    if (!newPassword || !confirmPassword) {
-      return res.status(400).json({ message: 'New password and confirmation are required' });
-    }
-
-    if (newPassword !== confirmPassword) {
-      return res.status(400).json({ message: 'Passwords do not match' });
-    }
-
-    const passwordError = validatePassword(newPassword);
-    if (passwordError) {
-      return res.status(400).json({ message: passwordError });
-    }
-
-    const userResult = await db.query(
-      'SELECT id, password, temp_password, temp_password_expires_at FROM users WHERE id = $1',
-      [userId]
-    );
-
-    if (userResult.rows.length === 0) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-
-    const user = userResult.rows[0];
-    let isTempPasswordValid = false;
-
-    if (user.temp_password && user.temp_password_expires_at && Date.now() < user.temp_password_expires_at) {
-      if (bcrypt.compareSync(currentPassword, user.temp_password)) {
-        isTempPasswordValid = true;
-      }
-    }
-
-    if (!isTempPasswordValid && !bcrypt.compareSync(currentPassword, user.password)) {
-      return res.status(400).json({ message: 'Current password is incorrect' });
-    }
-
-    const hashedPassword = bcrypt.hashSync(newPassword, 10);
-
-    await db.query(
-      `UPDATE users SET 
-        password = $1, 
-        temp_password = NULL, 
-        temp_password_expires_at = NULL, 
-        must_change_password = FALSE,
-        updatedat = CURRENT_TIMESTAMP 
-      WHERE id = $2`,
-      [hashedPassword, userId]
-    );
-
-    res.json({ message: 'Password changed successfully' });
-  } catch (error) {
-    console.error('Change password error:', error);
-    res.status(500).json({ message: 'Failed to change password. Please try again.' });
-  }
-});
-
-app.post('/api/auth/forgot-password', async (req, res) => {
-  const { email } = req.body;
-
-  if (!email || !validateEmail(email)) {
-    return res.status(400).json({ message: 'Please provide a valid email address' });
-  }
-
+app.get('/api/jobs', async (req, res) => {
   try {
     const result = await db.query(
-      'SELECT id, email, firstname FROM users WHERE LOWER(email) = LOWER($1)',
-      [email]
+      'SELECT id, title, ref, grade, vacancies, description, requirements, status, createdat FROM jobs WHERE status = $1 ORDER BY createdat DESC',
+      ['active']
     );
 
-    if (result.rows.length > 0) {
-      const user = result.rows[0];
-      const tempPassword = crypto.randomBytes(8).toString('hex') + 'A1!';
-      const hashedTempPassword = bcrypt.hashSync(tempPassword, 10);
-      const expiresAt = Date.now() + 30 * 60 * 1000;
-
-      await db.query(
-        'UPDATE users SET temp_password = $1, temp_password_expires_at = $2, must_change_password = TRUE WHERE id = $3',
-        [hashedTempPassword, expiresAt, user.id]
-      );
-
-      await sendEmail({
-        to: user.email,
-        subject: 'DHA Career Portal - Your Temporary Password',
-        html: `
-          <div style="font-family: Arial, sans-serif; line-height: 1.6; max-width: 600px; margin: 0 auto;">
-            <div style="background: #0d1b2a; padding: 20px; text-align: center;">
-              <h1 style="color: #00AADF; margin: 0; font-size: 24px;">DHA Career Portal</h1>
-            </div>
-            <div style="padding: 30px; background: #f7fafc;">
-              <h2 style="color: #0d1b2a; margin-top: 0;">Password Reset Request</h2>
-              <p>Dear ${user.firstname || 'Applicant'},</p>
-              <p>We received a request to reset your password. Please use the temporary password below to sign in:</p>
-              <div style="background: #fff; border: 2px dashed #00AADF; padding: 20px; text-align: center; margin: 20px 0; border-radius: 8px;">
-                <p style="font-size: 18px; font-weight: bold; color: #0d1b2a; margin: 0; letter-spacing: 2px;">${tempPassword}</p>
-              </div>
-              <p style="color: #e53e3e; font-weight: 600;">Important:</p>
-              <ul style="color: #64748b;">
-                <li>This temporary password expires in <strong>30 minutes</strong></li>
-                <li>You will be required to change your password upon login</li>
-                <li>Your new password must be at least 8 characters and include uppercase, lowercase, and a number</li>
-              </ul>
-              <p style="color: #64748b; font-size: 12px; margin-top: 30px;">If you did not request this password reset, please ignore this email. Your account security remains intact.</p>
-              <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
-              <p style="color: #64748b; font-size: 11px; text-align: center;">© 2025 Digital Health Agency, Kenya. All rights reserved.</p>
-            </div>
-          </div>
-        `
-      });
-    }
-
-    res.status(200).json({
-      message: 'If an account exists with this email, you will receive a temporary password.'
-    });
-  } catch (error) {
-    console.error('Forgot password error:', error);
-    res.status(500).json({ message: 'An error occurred. Please try again.' });
-  }
-});
-
-app.post('/api/auth/reset-password', async (req, res) => {
-  const { token, newPassword } = req.body;
-
-  if (!token || !newPassword) {
-    return res.status(400).json({ message: 'Token and new password are required' });
-  }
-
-  const passwordError = validatePassword(newPassword);
-  if (passwordError) {
-    return res.status(400).json({ message: passwordError });
-  }
-
-  try {
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    
-    const result = await db.query(
-      'SELECT id, reset_password_expires_at FROM users WHERE reset_password_token_hash = $1',
-      [tokenHash]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(400).json({ message: 'Invalid or expired reset token' });
-    }
-
-    const user = result.rows[0];
-    if (!user.reset_password_expires_at || Date.now() > user.reset_password_expires_at) {
-      return res.status(400).json({ message: 'Invalid or expired reset token' });
-    }
-
-    const hashedPassword = bcrypt.hashSync(newPassword, 10);
-    await db.query(
-      'UPDATE users SET password = $1, reset_password_token_hash = NULL, reset_password_expires_at = NULL, updatedat = $2 WHERE id = $3',
-      [hashedPassword, new Date().toISOString(), user.id]
-    );
-
-    res.status(200).json({ message: 'Password reset successful. You can now sign in with your new password.' });
-  } catch (error) {
-    console.error('Reset password error:', error);
-    res.status(500).json({ message: 'An error occurred. Please try again.' });
-  }
-});
-
-app.get('/api/user', authenticateToken, async (req, res) => {
-  try {
-    const result = await db.query(
-      'SELECT id, email, firstname, surname, phone, county FROM users WHERE id = $1',
-      [req.user.id]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ message: 'User not found' });
-    }
-
-    const user = result.rows[0];
-    res.json({
-      id: user.id,
-      email: user.email,
-      firstName: user.firstname,
-      surname: user.surname,
-      phone: user.phone,
-      county: user.county
-    });
-  } catch (error) {
-    console.error('Get user error:', error);
-    res.status(500).json({ message: 'An error occurred' });
-  }
-});
-
-app.get('/api/applications', authenticateToken, async (req, res) => {
-  try {
-    const result = await db.query(
-      'SELECT id, jobid, jobtitle, jobref, formdata, referencenumber, status, submittedat, updatedat FROM applications WHERE userid = $1 ORDER BY submittedat DESC',
-      [req.user.id]
-    );
-
-    const applications = result.rows.map(row => ({
+    const jobs = result.rows.map(row => ({
       id: row.id,
-      jobId: row.jobid,
-      jobTitle: row.jobtitle,
-      jobRef: row.jobref,
-      formData: row.formdata ? JSON.parse(row.formdata) : {},
-      referenceNumber: row.referencenumber,
+      title: row.title,
+      ref: row.ref,
+      grade: row.grade,
+      vacancies: row.vacancies,
+      description: row.description,
+      requirements: row.requirements,
       status: row.status,
-      submittedAt: row.submittedat,
-      updatedAt: row.updatedat
+      createdAt: row.createdat
     }));
 
-    res.json(applications);
+    res.json(jobs);
   } catch (error) {
-    console.error('Get applications error:', error);
-    res.status(500).json({ message: 'An error occurred' });
+    console.error('Get jobs error:', error);
+    res.status(500).json({ message: 'Failed to fetch jobs' });
   }
 });
 
-app.post('/api/applications', authenticateToken, async (req, res) => {
+app.post('/api/applications', async (req, res) => {
   const client = await db.getClient();
   try {
     const { jobId, jobTitle, jobRef, formData } = req.body;
@@ -504,86 +340,63 @@ app.post('/api/applications', authenticateToken, async (req, res) => {
       return res.status(400).json({ message: 'Missing required fields' });
     }
 
+    const jobIdValidation = validateInput(jobId, 'jobId');
+    if (!jobIdValidation.valid) {
+      return res.status(400).json({ message: 'Invalid job ID' });
+    }
+
+    if (typeof jobTitle !== 'string' || jobTitle.length > 200) {
+      return res.status(400).json({ message: 'Invalid job title' });
+    }
+
+    if (typeof jobRef !== 'string' || !/^DHA\/[\w\/]+$/.test(jobRef)) {
+      return res.status(400).json({ message: 'Invalid job reference' });
+    }
+
+    const idValidation = validateIdNumber(formData.idNo);
+    if (!idValidation.valid) {
+      return res.status(400).json({ message: idValidation.error });
+    }
+
+    const idNo = idValidation.idNo;
+
     await client.query('BEGIN');
 
     const existingApp = await client.query(
-      'SELECT id FROM applications WHERE userid = $1 AND jobid = $2',
-      [req.user.id, jobId]
+      'SELECT id, referencenumber, jobtitle FROM applications WHERE idno = $1 AND jobid = $2',
+      [idNo, jobId]
     );
 
     if (existingApp.rows.length > 0) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ message: 'You have already applied for this position' });
+      return res.status(400).json({
+        message: 'You have already applied for this position',
+        existingReference: existingApp.rows[0].referencenumber,
+        existingJob: existingApp.rows[0].jobtitle
+      });
     }
 
+    const sanitizedTitle = sanitizeString(jobTitle);
+    const sanitizedRef = sanitizeString(jobRef);
+    
     const applicationId = uuidv4();
     const submittedAt = new Date().toISOString();
-    const referenceNumber = `DHA/${jobRef.split('/')[1]}/${applicationId.slice(-6).toUpperCase()}`;
-    const formDataJson = JSON.stringify(formData);
+    const refPart = sanitizedRef.split('/').slice(1).join('/');
+    const referenceNumber = `DHA/${refPart}/${applicationId.slice(-6).toUpperCase()}`;
+    
+    const safeFormData = sanitizeFormData(formData);
+    const formDataJson = JSON.stringify(safeFormData);
 
     await client.query(
-      `INSERT INTO applications (id, userid, jobid, jobtitle, jobref, formdata, referencenumber, status, submittedat) 
+      `INSERT INTO applications (id, jobid, jobtitle, jobref, formdata, referencenumber, status, submittedat, idno) 
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [applicationId, req.user.id, jobId, jobTitle, jobRef, formDataJson, referenceNumber, 'submitted', submittedAt]
+      [applicationId, jobId, jobTitle, jobRef, formDataJson, referenceNumber, 'submitted', submittedAt, idNo]
     );
 
     await client.query('COMMIT');
 
-    const userResult = await db.query('SELECT email, firstname, surname FROM users WHERE id = $1', [req.user.id]);
-    const user = userResult.rows[0];
-
-    if (user?.email) {
-      await sendEmail({
-        to: user.email,
-        subject: `DHA Career Portal - Application Received: ${jobTitle}`,
-        html: `
-          <div style="font-family: Arial, sans-serif; line-height: 1.6; max-width: 600px; margin: 0 auto;">
-            <div style="background: #0d1b2a; padding: 20px; text-align: center;">
-              <h1 style="color: #00AADF; margin: 0; font-size: 24px;">DHA Career Portal</h1>
-              <p style="color: #fff; margin: 5px 0 0; font-size: 12px;">Digital Health Agency, Kenya</p>
-            </div>
-            <div style="padding: 30px; background: #f7fafc;">
-              <div style="background: #fff; border-radius: 12px; padding: 25px; margin-bottom: 20px; border-left: 4px solid #38a169;">
-                <h2 style="color: #38a169; margin: 0 0 15px; font-size: 20px;">Application Successfully Submitted</h2>
-                <p style="color: #64748b; margin: 0;">Your application has been received and is being processed.</p>
-              </div>
-              <p>Dear <strong>${user.firstname || ''} ${user.surname || ''}</strong>,</p>
-              <p>Thank you for applying for a position with the Digital Health Agency. We have received your application as follows:</p>
-              <div style="background: #fff; border-radius: 8px; padding: 20px; margin: 20px 0; border: 1px solid #e2e8f0;">
-                <table style="width: 100%; border-collapse: collapse;">
-                  <tr>
-                    <td style="color: #64748b; padding: 8px 0; border-bottom: 1px solid #e2e8f0;"><strong>Position:</strong></td>
-                    <td style="color: #0d1b2a; padding: 8px 0; border-bottom: 1px solid #e2e8f0;">${jobTitle}</td>
-                  </tr>
-                  <tr>
-                    <td style="color: #64748b; padding: 8px 0; border-bottom: 1px solid #e2e8f0;"><strong>Reference:</strong></td>
-                    <td style="color: #0d1b2a; padding: 8px 0; border-bottom: 1px solid #e2e8f0; font-family: monospace;">${jobRef}</td>
-                  </tr>
-                  <tr>
-                    <td style="color: #64748b; padding: 8px 0;"><strong>Your Reference No:</strong></td>
-                    <td style="color: #00AADF; padding: 8px 0; font-weight: bold; font-family: monospace; font-size: 16px;">${referenceNumber}</td>
-                  </tr>
-                </table>
-              </div>
-              <div style="background: #e6f7fd; border-radius: 8px; padding: 15px; margin: 20px 0;">
-                <p style="margin: 0; color: #0088b8; font-size: 14px;"><strong>Important:</strong></p>
-                <ul style="margin: 10px 0 0; padding-left: 20px; color: #64748b; font-size: 13px;">
-                  <li>Please save your reference number for future correspondence</li>
-                  <li>Only shortlisted candidates will be contacted</li>
-                  <li>Applications are free of charge</li>
-                </ul>
-              </div>
-              <p style="color: #64748b; font-size: 13px;">We wish you the best in your application process.</p>
-              <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 25px 0;">
-              <p style="color: #64748b; font-size: 11px; text-align: center;">© 2025 Digital Health Agency, Kenya. All rights reserved.<br>This is an automated message, please do not reply.</p>
-            </div>
-          </div>
-        `
-      });
-    }
-
     res.status(201).json({
-      message: 'Application submitted successfully! Check your email for confirmation.',
+      message: 'Application submitted successfully!',
       applicationId,
       referenceNumber,
       submittedAt
@@ -597,38 +410,63 @@ app.post('/api/applications', authenticateToken, async (req, res) => {
   }
 });
 
-app.put('/api/applications/:id', authenticateToken, async (req, res) => {
+app.get('/api/track', async (req, res) => {
   try {
-    const result = await db.query(
-      'SELECT id FROM applications WHERE id = $1 AND userid = $2',
-      [req.params.id, req.user.id]
-    );
+    const { idNo, refNo } = req.query;
 
-    if (result.rows.length === 0) {
-      return res.status(404).json({ message: 'Application not found' });
+    if (!idNo && !refNo) {
+      return res.status(400).json({ message: 'ID number or Reference number is required' });
     }
 
-    const updatedAt = new Date().toISOString();
-    const formDataJson = JSON.stringify(req.body.formData);
+    let query;
+    let params;
 
-    await db.query(
-      'UPDATE applications SET formdata = $1, updatedat = $2 WHERE id = $3',
-      [formDataJson, updatedAt, req.params.id]
-    );
+    if (refNo) {
+      query = 'SELECT id, jobid, jobtitle, jobref, referencenumber, status, submittedat, formdata FROM applications WHERE referencenumber = $1';
+      params = [refNo.toUpperCase()];
+    } else {
+      const idValidation = validateIdNumber(idNo);
+      if (!idValidation.valid) {
+        return res.status(400).json({ message: idValidation.error });
+      }
+      query = 'SELECT id, jobid, jobtitle, jobref, referencenumber, status, submittedat, formdata FROM applications WHERE idno = $1 ORDER BY submittedat DESC';
+      params = [idValidation.idNo];
+    }
 
-    res.json({ message: 'Application updated successfully' });
+    const result = await db.query(query, params);
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: 'No application found' });
+    }
+
+    const applications = result.rows.map(row => {
+      const formData = row.formdata ? JSON.parse(row.formdata) : {};
+      return {
+        id: row.id,
+        jobId: row.jobid,
+        jobTitle: row.jobtitle,
+        jobRef: row.jobref,
+        referenceNumber: row.referencenumber,
+        status: row.status,
+        submittedAt: row.submittedat,
+        firstName: formData.firstName,
+        surname: formData.surname
+      };
+    });
+
+    res.json({ applications });
   } catch (error) {
-    console.error('Update error:', error);
-    res.status(500).json({ message: 'Error updating application' });
+    console.error('Track error:', error);
+    res.status(500).json({ message: 'Failed to track application' });
   }
 });
 
-app.get('/api/admin/applications/csv', authenticateToken, async (req, res) => {
+app.get('/api/admin/applications/csv', async (req, res) => {
   try {
     const appsResult = await db.query(
       `SELECT a.*, u.email, u.firstname, u.surname, u.idno, u.phone, u.county, u.gender 
        FROM applications a 
-       JOIN users u ON a.userid = u.id 
+       LEFT JOIN users u ON a.userid = u.id 
        ORDER BY a.submittedat DESC`
     );
 
@@ -638,7 +476,7 @@ app.get('/api/admin/applications/csv', authenticateToken, async (req, res) => {
 
     const headers = [
       'Application ID', 'Reference Number', 'Job Title', 'Job Ref', 'Status', 'Submitted At',
-      'Email', 'First Name', 'Surname', 'ID Number', 'Phone', 'County', 'Gender',
+      'ID Number', 'Phone', 'County', 'Gender',
       'Age', 'Ethnic Group', 'Home County', 'Disability Status',
       'Education Level 1', 'Field of Study 1', 'Institution 1', 'Year 1',
       'Work Field 1', 'Years 1', 'Professional Certifications', 'Statement of Suitability'
@@ -668,9 +506,6 @@ app.get('/api/admin/applications/csv', authenticateToken, async (req, res) => {
         escapeCSV(app.jobref),
         escapeCSV(app.status),
         escapeCSV(app.submittedat),
-        escapeCSV(app.email),
-        escapeCSV(app.firstname),
-        escapeCSV(app.surname),
         escapeCSV(app.idno),
         escapeCSV(app.phone),
         escapeCSV(app.county),
@@ -714,6 +549,6 @@ app.listen(PORT, () => {
   console.log(`  Status: RUNNING`);
   console.log(`  Port: ${PORT}`);
   console.log(`  Storage: PostgreSQL`);
-  console.log(`  Database: dha_portal`);
+  console.log(`  Database: ${process.env.DB_NAME}`);
   console.log(`========================================\n`);
 });
