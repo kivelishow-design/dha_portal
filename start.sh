@@ -30,15 +30,21 @@ cleanup() {
 }
 trap cleanup INT TERM
 
-# Read config from .env (without quotes on password)
+# Read config from .env file
 echo -e "${YELLOW}[1/4] Checking PostgreSQL...${NC}"
-DB_HOST=$(grep DB_HOST "$SCRIPT_DIR/server/.env" | cut -d= -f2)
-DB_PORT=$(grep DB_PORT "$SCRIPT_DIR/server/.env" | cut -d= -f2)
-DB_NAME=$(grep DB_NAME "$SCRIPT_DIR/server/.env" | cut -d= -f2)
-DB_USER=$(grep DB_USER "$SCRIPT_DIR/server/.env" | cut -d= -f2)
-DB_PASS_LINE=$(grep DB_PASSWORD "$SCRIPT_DIR/server/.env")
-DB_PASSWORD=$(echo "$DB_PASS_LINE" | cut -d= -f2- | sed "s/^'//; s/'$//")
+source "$SCRIPT_DIR/server/.env" 2>/dev/null || true
 
+# Fallback if source fails
+if [ -z "$DB_PASSWORD" ]; then
+    echo "Reading .env manually..."
+    DB_HOST=$(grep "^DB_HOST=" "$SCRIPT_DIR/server/.env" | cut -d= -f2)
+    DB_PORT=$(grep "^DB_PORT=" "$SCRIPT_DIR/server/.env" | cut -d= -f2)
+    DB_NAME=$(grep "^DB_NAME=" "$SCRIPT_DIR/server/.env" | cut -d= -f2)
+    DB_USER=$(grep "^DB_USER=" "$SCRIPT_DIR/server/.env" | cut -d= -f2)
+    DB_PASSWORD=$(grep "^DB_PASSWORD=" "$SCRIPT_DIR/server/.env" | cut -d= -f2-)
+fi
+
+# Test database connection
 if ! PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -c "SELECT 1;" > /dev/null 2>&1; then
     echo -e "${RED}PostgreSQL not ready! Run ./setup-postgres.sh first${NC}"
     exit 1

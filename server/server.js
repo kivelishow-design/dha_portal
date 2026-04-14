@@ -363,14 +363,14 @@ app.post('/api/applications', async (req, res) => {
     await client.query('BEGIN');
 
     const existingApp = await client.query(
-      'SELECT id, referencenumber, jobtitle FROM applications WHERE idno = $1 AND jobid = $2',
-      [idNo, jobId]
+      'SELECT id, referencenumber, jobtitle FROM applications WHERE idno = $1',
+      [idNo]
     );
 
     if (existingApp.rows.length > 0) {
       await client.query('ROLLBACK');
       return res.status(400).json({
-        message: 'You have already applied for this position',
+        message: 'You have already submitted an application. Each ID number can only submit one application.',
         existingReference: existingApp.rows[0].referencenumber,
         existingJob: existingApp.rows[0].jobtitle
       });

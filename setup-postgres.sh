@@ -1,5 +1,6 @@
 #!/bin/bash
 # DHA Career Portal - PostgreSQL Setup Script
+# Run this ONCE to set up the database
 
 set -e
 
@@ -17,7 +18,7 @@ if ! command -v psql &> /dev/null; then
 fi
 
 # Start PostgreSQL service
-echo "Starting PostgreSQL service..."
+echo "Starting PostgreSQL..."
 systemctl start postgresql 2>/dev/null || pg_ctlcluster 16 main start 2>/dev/null || true
 sleep 2
 
@@ -46,7 +47,7 @@ CREATE TABLE IF NOT EXISTS applications (
     updatedat TEXT DEFAULT '',
     idno TEXT DEFAULT ''
 );
-ALTER TABLE applications ADD CONSTRAINT unique_idno_jobid UNIQUE (idno, jobid);
+ALTER TABLE applications ADD CONSTRAINT unique_idno UNIQUE (idno);
 CREATE INDEX IF NOT EXISTS idx_applications_idno ON applications(idno);
 CREATE INDEX IF NOT EXISTS idx_applications_jobid ON applications(jobid);
 CREATE INDEX IF NOT EXISTS idx_applications_referencenumber ON applications(referencenumber);
@@ -75,3 +76,5 @@ echo ""
 echo "Database: $DB_NAME"
 echo "User: $DB_USER"
 echo "Host: localhost:5432"
+echo ""
+echo "Next: Run ./start.sh to start the application"
