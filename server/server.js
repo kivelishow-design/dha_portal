@@ -1,7 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 const db = require('./db');
 const {
@@ -39,40 +39,46 @@ app.use(securityMiddleware);
 
 app.use('/api/', generalLimiter);
 
-if (!process.env.JWT_SECRET) {
-  console.error('FATAL: JWT_SECRET environment variable is required');
+if (!process.env.API_KEY) {
+  console.error('FATAL: API_KEY environment variable is required');
   process.exit(1);
 }
 
-const JWT_SECRET = process.env.JWT_SECRET;
-const JWT_EXPIRY = process.env.JWT_EXPIRY || '7d';
+const API_KEY = process.env.API_KEY;
 const PORT = process.env.PORT || 5000;
 const BCRYPT_ROUNDS = 12;
 
 function generateToken(user) {
-  return jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: JWT_EXPIRY });
+  const token = crypto.randomBytes(32).toString('hex') + '.' + user.id;
+  return token;
 }
 
-function authenticateToken(req, res, next) {
-  const authHeader = req.headers.authorization;
+function parseToken(token) {
+  if (!token || !token.includes('.')) return null;
+  const userId = token.split('.')[1];
+  return userId || null;
+}
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Access denied. No token provided.', code: 'NO_TOKEN' });
-  }
-
-  const token = authHeader.split(' ')[1];
-
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = decoded;
+function authenticateApiKey(req, res, next) {
+  const apiKey = req.headers['x-api-key'];
+  if (apiKey && apiKey === API_KEY) {
     req.requestId = generateRequestId();
-    next();
-  } catch (err) {
-    if (err.name === 'TokenExpiredError') {
-      return res.status(401).json({ error: 'Session expired. Please sign in again.', code: 'TOKEN_EXPIRED' });
-    }
-    return res.status(403).json({ error: 'Invalid token.', code: 'INVALID_TOKEN' });
+    return next();
   }
+  return res.status(401).json({ error: 'Access denied. Invalid or missing API key.', code: 'NO_API_KEY' });
+}
+
+function authenticateUser(req, res, next) {
+  const token = req.headers.authorization?.replace('Bearer ', '');
+  const userId = parseToken(token);
+  
+  if (!userId) {
+    return res.status(401).json({ error: 'Access denied. Please sign in.', code: 'NO_TOKEN' });
+  }
+  
+  req.user = { id: userId };
+  req.requestId = generateRequestId();
+  next();
 }
 
 app.get('/api/health', async (req, res) => {
@@ -234,7 +240,7 @@ app.post('/api/auth/login', authLimiter, async (req, res) => {
   }
 });
 
-app.post('/api/auth/change-password', authenticateToken, async (req, res) => {
+app.post('/api/auth/change-password', authenticateUser, async (req, res) => {
   try {
     const { currentPassword, newPassword, confirmPassword } = req.body;
     const userId = req.user.id;
@@ -381,7 +387,7 @@ app.post('/api/auth/reset-password', passwordResetLimiter, async (req, res) => {
   }
 });
 
-app.get('/api/user', authenticateToken, async (req, res) => {
+app.get('/api/user', authenticateUser, async (req, res) => {
   try {
     const result = await db.query(
       'SELECT id, email, firstname, surname, phone, county FROM users WHERE id = $1',
@@ -407,11 +413,15 @@ app.get('/api/user', authenticateToken, async (req, res) => {
   }
 });
 
-app.get('/api/applications', authenticateToken, async (req, res) => {
+app.get('/api/applications', authenticateUser, async (req, res) => {
   try {
+    const userId = req.user.id;
+    if (!userId) {
+      return res.status(400).json({ error: 'User ID required', code: 'MISSING_USER_ID' });
+    }
     const result = await db.query(
       'SELECT id, jobid, jobtitle, jobref, formdata, referencenumber, status, submittedat, updatedat FROM applications WHERE userid = $1 ORDER BY submittedat DESC',
-      [req.user.id]
+      [userId]
     );
 
     const applications = result.rows.map((row) => ({
@@ -433,7 +443,7 @@ app.get('/api/applications', authenticateToken, async (req, res) => {
   }
 });
 
-app.post('/api/applications', authenticateToken, applicationLimiter, async (req, res) => {
+app.post('/api/applications', authenticateUser, applicationLimiter, async (req, res) => {
   const client = await db.getClient();
   try {
     const { jobId, jobTitle, jobRef, formData } = req.body;
@@ -533,7 +543,7 @@ app.post('/api/applications', authenticateToken, applicationLimiter, async (req,
   }
 });
 
-app.put('/api/applications/:id', authenticateToken, async (req, res) => {
+app.put('/api/applications/:id', authenticateUser, async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -565,7 +575,7 @@ app.put('/api/applications/:id', authenticateToken, async (req, res) => {
   }
 });
 
-app.get('/api/admin/applications/csv', authenticateToken, csvExportLimiter, async (req, res) => {
+app.get('/api/admin/applications/csv', authenticateApiKey, csvExportLimiter, async (req, res) => {
   try {
     const appsResult = await db.query(
       `SELECT a.*, u.email, u.firstname, u.surname, u.idno, u.phone, u.county, u.gender
