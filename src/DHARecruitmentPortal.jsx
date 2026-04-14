@@ -874,6 +874,49 @@ function ApplyForm({ job }) {
     return null;
   };
 
+  const convertFileToBase64 = (file) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = error => reject(error);
+    });
+  };
+
+  const convertAllFilesToBase64 = async (formData) => {
+    const converted = { ...formData };
+    
+    if (formData.cvFile) {
+      converted.cvFile = await convertFileToBase64(formData.cvFile);
+    }
+    if (formData.idFile) {
+      converted.idFile = await convertFileToBase64(formData.idFile);
+    }
+    if (formData.coverLetterFile) {
+      converted.coverLetterFile = await convertFileToBase64(formData.coverLetterFile);
+    }
+    if (formData.disabilityCertificateFile) {
+      converted.disabilityCertificateFile = await convertFileToBase64(formData.disabilityCertificateFile);
+    }
+    if (formData.educationBackground) {
+      converted.educationBackground = await Promise.all(
+        formData.educationBackground.map(async (edu) => ({
+          ...edu,
+          certificateFile: edu.certificateFile ? await convertFileToBase64(edu.certificateFile) : null
+        }))
+      );
+    }
+    if (formData.professionalCerts) {
+      converted.professionalCerts = await Promise.all(
+        formData.professionalCerts.map(async (cert) => ({
+          ...cert,
+          file: cert.file ? await convertFileToBase64(cert.file) : null
+        }))
+      );
+    }
+    return converted;
+  };
+
   const handleSubmit = async () => {
     setError("");
 
@@ -885,8 +928,9 @@ function ApplyForm({ job }) {
 
     setLoading(true);
     try {
+      const filesConverted = await convertAllFilesToBase64(form);
       const submitData = {
-        ...form,
+        ...filesConverted,
         referenceNumber: generateRef()
       };
 
